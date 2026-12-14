@@ -24,4 +24,9 @@ docker run --rm --network "$id" --entrypoint sh \
   -e DEBUG=False -e SECURE_SSL_REDIRECT=False -e SESSION_COOKIE_SECURE=False -e CSRF_COOKIE_SECURE=False -e SECRET_KEY="$(openssl rand -hex 40)" -e ALLOWED_HOSTS=localhost,testserver \
   -e TILE_AUTH_SHARED_SECRET="$(openssl rand -hex 32)" \
   -e DATABASE_URL="postgis://postgres:$password@postgis:5432/geolayers" \
-  "$id" -ec 'python manage.py check && python manage.py makemigrations --check --dry-run && python manage.py test --noinput'
+  "$id" -ec '
+    python manage.py check
+    python manage.py makemigrations --check --dry-run
+    python manage.py collectstatic --noinput
+    python manage.py test --noinput
+  '
