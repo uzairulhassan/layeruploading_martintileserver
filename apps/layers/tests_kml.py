@@ -12,6 +12,7 @@ from django.db import connection
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
+from apps.accounts.roles import ensure_user_role
 from apps.maps.models import MapProject
 
 from . import kml_style
@@ -146,6 +147,7 @@ class KmlImportTests(TransactionTestCase):
 
     def setUp(self):
         self.owner = get_user_model().objects.create_user("kmlowner", "kmlowner@example.com", "pw-12345!")
+        self.owner.roles.add(ensure_user_role())
         self.tables_before = _layers_data_tables()
 
     def tearDown(self):
@@ -295,6 +297,7 @@ class LayerGroupApiTests(TestCase):
     def setUp(self):
         users = get_user_model().objects
         self.owner = users.create_user("gowner", "gowner@example.com", "pw-12345!")
+        self.owner.roles.add(ensure_user_role())
         self.viewer = users.create_user("gviewer", "gviewer@example.com", "pw-12345!")
         self.group = _make_group(self.owner)
         self.client = APIClient()

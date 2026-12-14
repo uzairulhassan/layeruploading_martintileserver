@@ -20,13 +20,10 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
-from django.db import connection
 from django.http import HttpResponse
-from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
@@ -35,10 +32,10 @@ from apps.maps.share_auth import (
     MAP_SHARE_TILE_RE,
     check_map_share_link,
     map_share_allows_table,
-    record_map_share_link_usage,
 )
 
-from .models import LayerInfo, LayerShare, LayerShareLink, LayerShareLinkUsage
+from .models import LayerInfo, LayerShare, LayerShareLink
+from .share_policy import check_link_status, record_share_link_usage
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +43,6 @@ logger = logging.getLogger(__name__)
 SHARE_TILE_RE = re.compile(r"^/x/(?P<token>[A-Za-z0-9_-]+)/\d+/\d+/\d+\.pbf$")
 APP_TILE_RE = re.compile(r"^/tiles/(?P<source>[A-Za-z0-9_]+)/\d+/\d+/\d+(?:\.pbf|\.mvt)?$")
 LAYER_TABLE_RE = re.compile(r"^layer_[0-9a-f]{32}$")
-LAST_USED_RESOLUTION = timedelta(seconds=60)
 
 # Share-link refusal codes -> HTTP status the client sees (Nginx maps the same codes).
 SHARE_DENY_STATUS = {"not_found": 404, "blocked": 403, "expired": 410}
@@ -69,35 +65,7 @@ class TileDecision:
 def check_share_link(token: str) -> tuple[LayerShareLink | None, str]:
     """Return ``(link, "")`` when usable, else ``(None|link, deny_code)``."""
     link = LayerShareLink.objects.select_related("layer").filter(token=token).first()
-    if link is None:
-        return None, "not_found"
-    if link.is_blocked:
-        return link, "blocked"
-    if link.is_expired:
-        return link, "expired"
-    return link, ""
-
-
-def record_share_link_usage(link: LayerShareLink) -> None:
-    """One atomic upsert per tile, plus a throttled last_used_at. Never blocks tiles."""
-    now = timezone.now()
-    table = LayerShareLinkUsage._meta.db_table
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                f"""
-                INSERT INTO {table} (link_id, date, request_count, last_request_at)
-                VALUES (%s, %s, 1, %s)
-                ON CONFLICT ON CONSTRAINT layer_share_link_usage_unique
-                DO UPDATE SET request_count = {table}.request_count + 1,
-                              last_request_at = EXCLUDED.last_request_at
-                """,
-                [link.pk, timezone.localdate(now), now],
-            )
-        if link.last_used_at is None or now - link.last_used_at >= LAST_USED_RESOLUTION:
-            LayerShareLink.objects.filter(pk=link.pk).update(last_used_at=now)
-    except Exception:  # pragma: no cover - logging must not take tiles down
-        logger.exception("Could not record usage for share link %s", link.pk)
+    return check_link_status(link)
 
 
 # ---------------------------------------------------------------- signed-in users
@@ -158,7 +126,7 @@ def authorize_tile_request(request, original_uri: str) -> TileDecision:
         table = map_share.group("table")
         if not map_share_allows_table(link, table):
             return TileDecision(403, "forbidden", token_label=label)
-        record_map_share_link_usage(link)
+        record_share_link_usage(link)
         return TileDecision(204, layer_table=table, token_label=label)
 
     app_tile = APP_TILE_RE.match(parts.path)
@@ -192,10 +160,11 @@ def validate_tile_request(request):
     """Nginx ``auth_request`` target. 204 allow / 401 sign-in required / 403 refused."""
     if not _shared_secret_ok(request):
         logger.warning("Tile auth called without a valid shared secret from %s", request.META.get("REMOTE_ADDR"))
-        return HttpResponse(status=403)
+        return HttpResponse(status=403, content_type="text/plain")
 
     decision = authorize_tile_request(request, request.headers.get("X-Original-URI", ""))
-    response = HttpResponse(status=decision.status)
+    # These are Nginx subrequests. DEBUG's branded HTML pages would discard the deny header.
+    response = HttpResponse(status=decision.status, content_type="text/plain")
     response["X-Tile-Token-Id"] = decision.token_label
     if decision.layer_table:
         response["X-Tile-Layer"] = decision.layer_table

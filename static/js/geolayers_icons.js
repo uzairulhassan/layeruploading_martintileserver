@@ -168,7 +168,7 @@
   };
 
   function buildImageData(iconId) {
-    const { canvas, ctx } = makeCanvas();
+    const { ctx } = makeCanvas();
     const drawer = DRAWERS[iconId] || drawPin;
     drawer(ctx);
     return ctx.getImageData(0, 0, SIZE, SIZE);

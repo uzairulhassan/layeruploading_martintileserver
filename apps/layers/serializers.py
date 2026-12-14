@@ -83,14 +83,40 @@ class LayerInfoSerializer(serializers.ModelSerializer):
         return share.permission if share else None
 
 
-class LayerShareLinkSerializer(serializers.ModelSerializer):
-    """Public layer share-link payload. ``style_url`` is the copyable external share URL."""
+class ShareLinkSerializer(serializers.ModelSerializer):
+    """Fields shared by external layer and map links."""
 
+    share_path: str
     style_url = serializers.SerializerMethodField()
-    xyz_url = serializers.SerializerMethodField()
     is_expired = serializers.SerializerMethodField()
     never_expires = serializers.SerializerMethodField()
     total_requests = serializers.SerializerMethodField()
+
+    def validate_expires_at(self, value):
+        return validate_share_expires_at(value)
+
+    def _share_base(self, obj):
+        request = self.context.get("request")
+        base = request.build_absolute_uri("/") if request else "/"
+        return f"{base.rstrip('/')}/{self.share_path}/{obj.token}"
+
+    def get_style_url(self, obj):
+        """Style Spec document for this share token (paint/labels)."""
+        return f"{self._share_base(obj)}/style.json"
+
+    def get_is_expired(self, obj):
+        return obj.is_expired
+
+    def get_never_expires(self, obj):
+        return obj.expires_at is None
+
+    def get_total_requests(self, obj):
+        return obj.usage.aggregate(total=Sum("request_count"))["total"] or 0
+
+
+class LayerShareLinkSerializer(ShareLinkSerializer):
+    share_path = "x"
+    xyz_url = serializers.SerializerMethodField()
 
     class Meta:
         model = LayerShareLink
@@ -114,30 +140,9 @@ class LayerShareLinkSerializer(serializers.ModelSerializer):
             "expires_at": {"required": False, "allow_null": True},
         }
 
-    def validate_expires_at(self, value):
-        return validate_share_expires_at(value)
-
-    def _share_base(self, obj):
-        request = self.context.get("request")
-        base = request.build_absolute_uri("/") if request else "/"
-        return f"{base.rstrip('/')}/x/{obj.token}"
-
-    def get_style_url(self, obj):
-        """Style Spec document for this share token (paint/labels)."""
-        return f"{self._share_base(obj)}/style.json"
-
     def get_xyz_url(self, obj):
         """Raw vector tile template for the same token (advanced / GIS clients)."""
         return f"{self._share_base(obj)}/{{z}}/{{x}}/{{y}}.pbf"
-
-    def get_is_expired(self, obj):
-        return obj.is_expired
-
-    def get_never_expires(self, obj):
-        return obj.expires_at is None
-
-    def get_total_requests(self, obj):
-        return obj.usage.aggregate(total=Sum("request_count"))["total"] or 0
 
 
 # Child layers listed polygons → lines → points, the order they stack on a map.

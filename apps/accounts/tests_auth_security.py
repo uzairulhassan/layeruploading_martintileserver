@@ -1,9 +1,6 @@
-from datetime import timedelta
-
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
-from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -84,13 +81,7 @@ class PasswordChangeBlacklistTests(TestCase):
         )
         self.client = APIClient()
         refresh = RefreshToken.for_user(self.user)
-        OutstandingToken.objects.create(
-            user=self.user,
-            jti=refresh.get("jti"),
-            token=str(refresh),
-            created_at=timezone.now(),
-            expires_at=timezone.now() + timedelta(days=7),
-        )
+        self.outstanding = OutstandingToken.objects.get(user=self.user, jti=refresh["jti"])
         self.client.force_authenticate(user=self.user)
 
     def test_password_change_blacklists_outstanding_refresh(self):
@@ -104,5 +95,4 @@ class PasswordChangeBlacklistTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 200)
-        for token in OutstandingToken.objects.filter(user=self.user):
-            self.assertTrue(BlacklistedToken.objects.filter(token=token).exists())
+        self.assertTrue(BlacklistedToken.objects.filter(token=self.outstanding).exists())

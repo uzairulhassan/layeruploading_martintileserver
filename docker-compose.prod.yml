@@ -8,6 +8,7 @@ name: geolayers
 services:
   web:
     build: .
+    image: ${RELEASE_IMAGE:-geolayers-web}
     restart: unless-stopped
     env_file: .env
     environment:

@@ -133,8 +133,8 @@ def _family_counts(cursor, schema: str, staging: str) -> dict[str, int]:
     return {family: row[i] for i, (family, _, _, _) in enumerate(FAMILIES)}
 
 
-def _create_family_table(cursor, *, schema, staging, table, family, extract, pg_type, attributes, has_style):
-    """Create ``schema.table`` holding the ``family`` parts of every staged feature."""
+def _create_family_table(cursor, *, schema, staging, table, extract, pg_type, attributes, has_style):
+    """Create ``schema.table`` for one geometry family from the staged features."""
     select_attrs = "".join(
         f", s.{_q(col)} AS {_q('kml_id' if col == 'id' else col)}" for col in attributes
     )
@@ -282,7 +282,6 @@ def _build_group(*, owner, name, description, filename, source_format, schema, s
                     schema=schema,
                     staging=staging,
                     table=table,
-                    family=family,
                     extract=extract,
                     pg_type=pg_type,
                     attributes=attributes,

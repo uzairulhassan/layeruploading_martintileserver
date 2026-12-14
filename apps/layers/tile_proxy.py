@@ -17,7 +17,8 @@ from .share_http import (
     share_deny_response,
 )
 from .share_style import build_share_style
-from .tile_auth import check_share_link, record_share_link_usage
+from .share_policy import record_share_link_usage
+from .tile_auth import check_share_link
 
 
 @require_GET

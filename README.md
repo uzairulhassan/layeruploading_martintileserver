@@ -100,18 +100,14 @@ First account: open `/onetime/` (Admin + superuser). Public accounts use `/signu
 
 ## Production deploy (GitHub Actions)
 
-Pushing to `main` does **not** update the VPS. Deploy only when you click the button:
+Use **Actions → Deploy to production → Run workflow** on `main` after pushing. Pushes alone never deploy.
+The runner verifies the release first. The VPS serializes deployments with `flock`, checks for local edits, and rejects a stale workflow SHA.
+The SSH host key is pinned under the alias `geo-production`. Verify a replacement key independently before changing the pin.
+Keep all three deployments on the same VPS with access to the same lock file in `/var/lock`.
 
-1. Push your changes to `main`.
-2. GitHub → **Actions** → **Deploy to production** → **Run workflow**.
-3. Wait for the run to go green (SSH → `scripts/deploy.sh` → rebuild → smoke check on `:8081`).
+The runner builds the app and runs Django tests on disposable PostGIS. On the VPS, the previous image is tagged before rebuilding. Pending migrations trigger a database backup in the shared infrastructure backups directory. Failed readiness checks restore the previous image when available. Keep migrations backward compatible. Review schema recovery separately and never restore a dump over new writes without a recovery plan.
 
-Emergency fallback on the VPS (same script Actions uses):
-
-```bash
-cd /path/to/layeruploading_martintileserver
-./scripts/deploy.sh
-```
+An HTTP error fails readiness. GeoTrak must serve the homepage and login, while GeoLayers must redirect to its own login page and serve it successfully. Review the Actions log for the revision and probe results.
 
 ### Required GitHub Actions secrets
 
@@ -125,4 +121,4 @@ Repo **Settings → Secrets and variables → Actions**:
 | `DEPLOY_PATH` | Absolute path to this repo clone on the VPS |
 | `DEPLOY_SSH_PORT` | Optional; defaults to `22` if unset |
 
-The VPS clone must be able to `git pull origin main` non-interactively (deploy key or credential helper). Shared infra (`geo_infra`) and GeoTrak Maps (`naqel-mapserver` / VPS `geotrak-maps`) have their own Deploy workflows.
+The VPS clone must be able to `git fetch origin main` non-interactively (deploy key or credential helper). Shared infra (`geo_infra`) and GeoTrak Maps (`naqel-mapserver` / VPS `geotrak-maps`) have their own Deploy workflows.

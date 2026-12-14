@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -37,14 +38,14 @@ class PublicSignupGateTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, PUBLIC_SIGNUP_CLOSED_MESSAGE)
         self.assertNotContains(response, 'id="register-form"')
-        self.assertNotContains(response, "register_form.js")
+        self.assertNotContains(response, static("js/register_form.js"))
 
     @override_settings(ALLOW_PUBLIC_SIGNUP=True)
     def test_signup_page_open_has_form(self):
         response = self.client.get(reverse("core:signup"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="register-form"')
-        self.assertContains(response, "register_form.js")
+        self.assertContains(response, static("js/register_form.js"))
 
     @override_settings(ALLOW_PUBLIC_SIGNUP=False)
     def test_onetime_still_allowed_when_public_signup_closed(self):

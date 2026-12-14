@@ -18,12 +18,9 @@ from apps.layers.share_http import (
     share_cache_headers,
     share_deny_response,
 )
+from apps.layers.share_policy import record_share_link_usage
 
-from .share_auth import (
-    check_map_share_link,
-    map_share_allows_table,
-    record_map_share_link_usage,
-)
+from .share_auth import check_map_share_link, map_share_allows_table
 from .share_style import build_map_share_style
 
 
@@ -40,7 +37,7 @@ def serve_shared_map_tile(request, token, table, z, x, y):
         )
         return cors(share_cache_headers(response, live=False))
 
-    record_map_share_link_usage(link)
+    record_share_link_usage(link)
     return proxy_martin_tile(table=table, z=z, x=x, y=y)
 
 

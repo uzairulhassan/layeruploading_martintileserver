@@ -11,6 +11,8 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts.roles import ensure_user_role
+
 from .models import LayerInfo, LayerShare, LayerShareLink, LayerShareLinkUsage
 from .tile_auth import authorize_tile_request, check_share_link, validate_tile_request
 
@@ -130,6 +132,17 @@ class TileAuthTests(TestCase):
         self.assertEqual(denied.status_code, 403)
         self.assertEqual(denied["X-Tile-Deny-Reason"], "not_found")
 
+    @override_settings(DEBUG=True)
+    def test_debug_middleware_preserves_tile_denial(self):
+        response = self.client.get(
+            "/tiles-auth/validate/",
+            HTTP_X_TILE_AUTH_SECRET=SECRET,
+            HTTP_X_ORIGINAL_URI="/x/missing/1/1/1.pbf",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response["X-Tile-Deny-Reason"], "not_found")
+        self.assertEqual(response.content, b"")
+
 
 # ---------------------------------------------------------------------------------------------
 # API, serializer and fallback-proxy tests
@@ -140,6 +153,9 @@ class ShareLinkApiTests(TestCase):
         users = get_user_model().objects
         self.owner = users.create_user("owner", "owner@example.com", "pw-12345!")
         self.viewer = users.create_user("viewer", "viewer@example.com", "pw-12345!")
+        role = ensure_user_role()
+        self.owner.roles.add(role)
+        self.viewer.roles.add(role)
         self.layer = LayerInfo.objects.create(
             owner=self.owner, name="Roads", schema_name="layers_data", table_name=TABLE
         )
@@ -261,7 +277,7 @@ class ShareTileFallbackProxyTests(TestCase):
             layer=self.layer, created_by=owner, expires_at=timezone.now() + timedelta(days=1)
         )
 
-    @patch("apps.layers.tile_proxy.urllib.request.urlopen")
+    @patch("apps.layers.share_http.urllib.request.urlopen")
     def test_valid_link_proxies_to_function_source(self, urlopen):
         upstream = MagicMock(status=200, headers={"Content-Type": "application/x-protobuf"})
         upstream.read.return_value = b"\x1a\x02mvt"

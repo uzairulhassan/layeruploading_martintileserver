@@ -13,10 +13,12 @@ import secrets
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.accounts.roles import CANONICAL_APP_PERMISSIONS
 from apps.layers.models import LayerInfo, LayerShareLink
 from apps.layers.services import (
     _ensure_schema_exists,
@@ -59,6 +61,11 @@ class Command(BaseCommand):
         user.set_password(password)
         user.is_active = True
         user.save()
+        # The fixture bypasses signup. Grant its normal permissions without changing shared roles.
+        user.user_permissions.set(
+            Permission.objects.get(content_type__app_label=app, codename=code)
+            for app, code in CANONICAL_APP_PERMISSIONS
+        )
 
         schema = "layers_data"
         table = _generate_table_name()

@@ -1,10 +1,8 @@
-from django.db.models import Sum
 from rest_framework import serializers
 
 from apps.accounts.serializers import UserSummarySerializer
 from apps.layers.models import LayerGroup, LayerInfo
-from apps.layers.serializers import LayerInfoSerializer
-from apps.layers.share_policy import validate_share_expires_at
+from apps.layers.serializers import LayerInfoSerializer, ShareLinkSerializer
 from apps.layers.share_style import build_layer_paint_layers, build_style_legend
 
 from .models import MapLayer, MapProject, MapShare, MapShareLink
@@ -127,13 +125,8 @@ class ReorderMapLayersSerializer(serializers.Serializer):
     order = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
 
 
-class MapShareLinkSerializer(serializers.ModelSerializer):
-    """External map share-link payload. ``style_url`` is the copyable Share URL."""
-
-    style_url = serializers.SerializerMethodField()
-    is_expired = serializers.SerializerMethodField()
-    never_expires = serializers.SerializerMethodField()
-    total_requests = serializers.SerializerMethodField()
+class MapShareLinkSerializer(ShareLinkSerializer):
+    share_path = "m"
     layer_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -157,27 +150,6 @@ class MapShareLinkSerializer(serializers.ModelSerializer):
             "map": {"write_only": True},
             "expires_at": {"required": False, "allow_null": True},
         }
-
-    def validate_expires_at(self, value):
-        return validate_share_expires_at(value)
-
-    def _share_base(self, obj):
-        request = self.context.get("request")
-        base = request.build_absolute_uri("/") if request else "/"
-        return f"{base.rstrip('/')}/m/{obj.token}"
-
-    def get_style_url(self, obj):
-        """Public Share URL (composition Style Spec) for this share token."""
-        return f"{self._share_base(obj)}/style.json"
-
-    def get_is_expired(self, obj):
-        return obj.is_expired
-
-    def get_never_expires(self, obj):
-        return obj.expires_at is None
-
-    def get_total_requests(self, obj):
-        return obj.usage.aggregate(total=Sum("request_count"))["total"] or 0
 
     def get_layer_count(self, obj):
         """Visible layers only — matches what `/m/<token>/style.json` publishes."""

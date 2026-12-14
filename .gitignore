@@ -1,3 +1,24 @@
+# Local configuration and secrets
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+.secrets/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
+credentials.json
+service-account*.json
+compose.override.y*ml
+docker-compose.override.y*ml
+
+# Python, virtual environments and test output
 __pycache__/
 *.py[cod]
 *$py.class
@@ -7,45 +28,96 @@ env/
 venv/
 .venv/
 ENV/
+.tox/
+.nox/
+build/
+dist/
+eggs/
 *.egg-info/
 .installed.cfg
 *.egg
-
-# Django
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-media/*
-!media/.gitkeep
-staticfiles/
 .cache/
+node_modules/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
-# Env (never commit real secrets)
-.env
-.env.prod
-.env.local
-.env.*.local
+# Django runtime files
+local_settings.py
+*.sqlite3
+*.sqlite
+*.sqlite-*
+*.sqlite3-*
+/staticfiles/
+/static_root/
+/media_root/
+/media/*
+!/media/.gitkeep
 
-# Local AI agent context (do not push)
-.cursor/
-AGENTS.md
+# Temporary upload extraction
+tmp_uploads/
+.fixtures.json
+_tmp_*/
 
-# IDE
-.vscode/
-.idea/
-*.swp
-
-# OS
-.DS_Store
-
-# Local-only decks / screenshots (do not push)
+# Local presentation material
 docs/
 
-# Uploaded shapefile temp extraction / local samples (never commit)
-tmp_uploads/
-_tmp_*/
+# Database backups and local geodata
+backups/
+*.dump
+*.backup
+*.sql.gz
+dump.sql
+backup.sql
+*.tar.gz
+*.sql.bz2
+*.sql.xz
+*_dump.sql
+*-dump.sql
 *.zip
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.qix
+*.gpkg
+*.geojson
+*.kmz
+*.kml
+
+# Local tools and workspace files
+.vscode/
+.idea/
+.cursor/
+.cursorignore
+.cursorrules
+.codex/
+.agents/
+.claude/
+AGENTS.md
+AGENTS.override.md
+AGENTS.local.md
+WORKSPACE_CONTEXT.md
+CLAUDE.md
+GEMINI.md
+.github/copilot-instructions.md
+
+# OS, logs and temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.log.*
+*.swp
+*.swo
+*~
 *.bak
+*.tmp
+*.temp
 *.orig
 *.rej

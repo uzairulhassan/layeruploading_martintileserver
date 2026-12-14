@@ -216,7 +216,7 @@ body {
 }
 
 html.theme-animating body,
-html.theme-animating body *:not(.mapboxgl-canvas):not(.maplibregl-canvas):not(img):not(svg):not(video) {
+html.theme-animating body *:not(.mapboxgl-canvas):not(img):not(svg):not(video) {
   transition:
     background-color var(--theme-ease),
     color var(--theme-ease),
