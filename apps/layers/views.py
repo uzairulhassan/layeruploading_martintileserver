@@ -25,7 +25,7 @@ from .services import (
     distinct_attribute_values,
     import_shapefile,
 )
-from .share_style import build_layer_paint_layers
+from .share_style import MAPBOX_LABEL_FONT, build_layer_paint_layers
 
 
 def visible_layers(user):
@@ -108,7 +108,7 @@ class LayerViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="preview-style")
     def preview_style(self, request, pk=None):
-        """Draft MapLibre paint layers for the style modal (not yet saved)."""
+        """Draft paint layers for the style modal's Mapbox GL preview (not yet saved)."""
         layer = self.get_object()
         draft_style = request.data.get("style")
         draft_labels = request.data.get("label_config")
@@ -126,6 +126,7 @@ class LayerViewSet(viewsets.ModelViewSet):
             id_prefix=f"preview-{layer.id}",
             replace_style=True,
             replace_label_config=True,
+            label_font=MAPBOX_LABEL_FONT,
         )
         tile_info = LayerInfoSerializer(layer, context=self.get_serializer_context()).data
         return Response(

@@ -46,9 +46,11 @@ Categorical colors become MapLibre ``match`` expressions. Point icons use
 (``map_builder`` and ``geotrak-maps-component``).
 
 Professional defaults (any layer, not dataset-specific):
-* Point icons/circles and line widths scale with zoom (thin/small at city overview)
-* Icons and labels declutter (collision) instead of stacking into opaque blobs
-* Labels appear only once the map is zoomed in enough to read them
+* Icon markers are small unlabelled dots in the icon colour when zoomed out, and
+  crossfade into the real icon (with its label) once the map is close enough to
+  read its shape
+* Circles and line widths scale with zoom (thin/small at city overview)
+* Labels declutter (collision) and appear only once zoomed in enough to read them
 """
 from __future__ import annotations
 
@@ -56,8 +58,13 @@ import math
 
 from .models import LayerInfo
 
-# Free public glyphs so symbol (label) layers work without a Mapbox token.
+# Label fonts depend on which glyph server renders the style. A fontstack must exist
+# on that server, and both stacks below cover Latin and Arabic.
+# Share styles (MapLibre viewers): free public glyphs, no Mapbox token needed.
 MAPLIBRE_GLYPHS = "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf"
+MAPLIBRE_LABEL_FONT = ["Noto Sans Regular"]
+# In-app map builder and style preview (Mapbox GL on Mapbox basemaps, Mapbox glyphs).
+MAPBOX_LABEL_FONT = ["Open Sans Regular", "Arial Unicode MS Regular"]
 _DEFAULT_COLOR = "#0F2D53"
 _DEFAULT_STROKE = "#0a2140"
 _SOURCE_ID = "geolayers"
@@ -65,26 +72,23 @@ _SOURCE_ID = "geolayers"
 # Labels are available from city overview; collision + small size keep them tidy.
 _LABEL_MINZOOM = 9
 
-# Per-tier zoom curves: always visible from city overview; dense stays soft/small,
-# then grows when zoomed in. Never hide a checked layer behind minzoom.
-_ICON_SIZE_CURVES = {
-    "sparse": (8, 0.5, 10, 0.62, 12, 0.78, 14, 0.96, 16, 1.12),
-    "medium": (8, 0.36, 10, 0.46, 12, 0.62, 14, 0.84, 16, 1.04),
-    "dense": (8, 0.24, 10, 0.32, 12, 0.48, 14, 0.74, 16, 0.98),
-    "very_dense": (8, 0.2, 10, 0.26, 12, 0.42, 14, 0.68, 16, 0.94),
-}
 _CIRCLE_RADIUS_CURVES = {
     "sparse": (8, 3.75, 11, 5.0, 14, 6.5, 16, 7.75),
     "medium": (8, 3.0, 11, 4.2, 14, 5.75, 16, 7.0),
     "dense": (8, 2.2, 11, 3.4, 14, 5.25, 16, 6.75),
     "very_dense": (8, 1.9, 11, 2.9, 14, 4.9, 16, 6.5),
 }
-_ICON_HALO_CURVES = {
-    "sparse": (8, 1.1, 12, 1.4, 16, 1.8),
-    "medium": (8, 0.9, 12, 1.2, 16, 1.6),
-    "dense": (8, 0.25, 12, 0.75, 16, 1.35),
-    "very_dense": (8, 0.15, 12, 0.65, 16, 1.25),
-}
+
+# Icon markers are drawn as small dots when zoomed out and switch to the real icon
+# once the map is close enough to read the shape. The switch is a one-zoom crossfade
+# ending at this zoom; busier layers stay as dots longer.
+_ICON_ZOOM = {"sparse": 14, "medium": 14, "dense": 15, "very_dense": 16}
+_ICON_FADE_ZOOMS = 1
+# Dot radius (px) while zoomed out, the same for every tier so overviews stay calm.
+_DOT_RADIUS_CURVE = (8, 2.25, 11, 3.0, 14, 4.0)
+# Icon scale of the 64px SDF bitmap, relative to the icon zoom: ~19px as it fades
+# in, ~27px at the switch, ~45px four zooms closer.
+_ICON_SIZE_STEPS = ((-_ICON_FADE_ZOOMS, 0.3), (0, 0.42), (2, 0.58), (4, 0.7))
 
 
 def _zoom_interpolate(*stops: float) -> list:
@@ -94,72 +98,39 @@ def _zoom_interpolate(*stops: float) -> list:
     return expr
 
 
+# (max feature_count, tier, line_scale, point_opacity_far, point_opacity_near,
+#  line_opacity, extra label minzoom). Generic tiers, never dataset-specific names.
+_DENSITY_TIERS = (
+    (100, "sparse", 1.2, 1.0, 1.0, 0.95, 0),
+    (400, "medium", 0.85, 0.88, 0.95, 0.88, 1),
+    (2000, "dense", 0.65, 0.48, 0.9, 0.8, 2),
+    (None, "very_dense", 0.55, 0.4, 0.88, 0.75, 3),
+)
+
+
 def _density_profile(feature_count: object) -> dict:
-    """Generic density tiers from layer feature_count (not dataset-specific names)."""
+    """Size, opacity and zoom thresholds for a layer, picked from its feature_count."""
     try:
         count = max(0, int(feature_count or 0))
     except (TypeError, ValueError):
         count = 0
-    # sparse: few features; medium: modest networks; dense/very_dense: city-wide layers
-    if count <= 100:
-        tier = "sparse"
-        return {
-            "tier": tier,
-            "icon_size": _zoom_interpolate(*_ICON_SIZE_CURVES[tier]),
-            "circle_radius": _zoom_interpolate(*_CIRCLE_RADIUS_CURVES[tier]),
-            "icon_halo": _zoom_interpolate(*_ICON_HALO_CURVES[tier]),
-            "line_scale": 1.2,
-            "point_opacity_far": 1.0,
-            "point_opacity_near": 1.0,
-            "line_opacity": 0.95,
-            "icon_padding": 2,
-            "label_minzoom": _LABEL_MINZOOM,
-        }
-    if count <= 400:
-        tier = "medium"
-        return {
-            "tier": tier,
-            "icon_size": _zoom_interpolate(*_ICON_SIZE_CURVES[tier]),
-            "circle_radius": _zoom_interpolate(*_CIRCLE_RADIUS_CURVES[tier]),
-            "icon_halo": _zoom_interpolate(*_ICON_HALO_CURVES[tier]),
-            "line_scale": 0.85,
-            "point_opacity_far": 0.88,
-            "point_opacity_near": 0.95,
-            "line_opacity": 0.88,
-            "icon_padding": 1,
-            "label_minzoom": _LABEL_MINZOOM + 1,
-        }
-    if count <= 2000:
-        tier = "dense"
-        return {
-            "tier": tier,
-            "icon_size": _zoom_interpolate(*_ICON_SIZE_CURVES[tier]),
-            "circle_radius": _zoom_interpolate(*_CIRCLE_RADIUS_CURVES[tier]),
-            "icon_halo": _zoom_interpolate(*_ICON_HALO_CURVES[tier]),
-            "line_scale": 0.65,
-            "point_opacity_far": 0.48,
-            "point_opacity_near": 0.9,
-            "line_opacity": 0.8,
-            "icon_padding": 1,
-            "label_minzoom": _LABEL_MINZOOM + 2,
-        }
-    tier = "very_dense"
+    for limit, tier, line_scale, far, near, line_opacity, label_extra in _DENSITY_TIERS:
+        if limit is None or count <= limit:
+            break
     return {
         "tier": tier,
-        "icon_size": _zoom_interpolate(*_ICON_SIZE_CURVES[tier]),
         "circle_radius": _zoom_interpolate(*_CIRCLE_RADIUS_CURVES[tier]),
-        "icon_halo": _zoom_interpolate(*_ICON_HALO_CURVES[tier]),
-        "line_scale": 0.55,
-        "point_opacity_far": 0.4,
-        "point_opacity_near": 0.88,
-        "line_opacity": 0.75,
-        "icon_padding": 0,
-        "label_minzoom": _LABEL_MINZOOM + 3,
+        "icon_zoom": _ICON_ZOOM[tier],
+        "line_scale": line_scale,
+        "point_opacity_far": far,
+        "point_opacity_near": near,
+        "line_opacity": line_opacity,
+        "label_minzoom": _LABEL_MINZOOM + label_extra,
     }
 
 
-def _point_opacity_paint(layer_opacity: object, density: dict):
-    """Softer at city overview for dense tiers; full (capped) strength when zoomed in."""
+def _point_opacity_bounds(layer_opacity: object, density: dict) -> tuple[float, float]:
+    """``(far, near)`` point opacity, capped by the layer's own opacity when set."""
     near = density["point_opacity_near"]
     far = density["point_opacity_far"]
     if layer_opacity is not None:
@@ -169,10 +140,37 @@ def _point_opacity_paint(layer_opacity: object, density: dict):
             cap = near
         near = min(near, cap)
         far = min(far, cap)
+    return round(far, 3), round(near, 3)
+
+
+def _point_opacity_paint(layer_opacity: object, density: dict):
+    """Softer at city overview for dense tiers; full (capped) strength when zoomed in."""
+    far, near = _point_opacity_bounds(layer_opacity, density)
     if density["tier"] in ("sparse", "medium") or abs(near - far) < 0.02:
-        return round(near, 3)
-    mid = round((far + near) / 2, 3)
-    return _zoom_interpolate(8, round(far, 3), 11, mid, 14, round(near, 3))
+        return near
+    return _zoom_interpolate(8, far, 11, round((far + near) / 2, 3), 14, near)
+
+
+def _dot_opacity_paint(layer_opacity: object, density: dict):
+    """Dot opacity: overview strength, then fade out as the icon fades in."""
+    far, near = _point_opacity_bounds(layer_opacity, density)
+    icon_zoom = density["icon_zoom"]
+    return _zoom_interpolate(8, far, icon_zoom - _ICON_FADE_ZOOMS, near, icon_zoom, 0)
+
+
+def _icon_opacity_paint(layer_opacity: object, density: dict):
+    """Icon opacity: fade in over the switch window, then hold full (capped) strength."""
+    _far, near = _point_opacity_bounds(layer_opacity, density)
+    icon_zoom = density["icon_zoom"]
+    return _zoom_interpolate(icon_zoom - _ICON_FADE_ZOOMS, 0, icon_zoom, near)
+
+
+def _icon_size_curve(icon_zoom: int) -> list:
+    stops: list[float] = []
+    for offset, scale in _ICON_SIZE_STEPS:
+        stops.extend([icon_zoom + offset, scale])
+    return _zoom_interpolate(*stops)
+
 
 # Built-in SDF icon ids — keep aligned with static/js/geolayers_icons.js ICON_OPTIONS.
 GEOLAYERS_ICON_IDS = (
@@ -329,13 +327,21 @@ def _label_text_size(label_config: dict):
     ]
 
 
-def _point_label_layout(*, label_field: str, label_config: dict, has_icons: bool) -> dict:
-    """Point labels: try alternate anchors so names avoid icons and each other."""
-    radial = 1.35 if has_icons else 0.95
+def _point_label_layout(
+    *, label_field: str, label_config: dict, label_font: list[str], icon_zoom: int | None
+) -> dict:
+    """Point labels: try alternate anchors so names avoid markers and each other.
+
+    With icon markers (``icon_zoom`` set) labels appear as the icon fades in, and the
+    offset grows with the icon so the name keeps clear of it.
+    """
+    radial = 0.95
+    if icon_zoom is not None:
+        radial = _zoom_interpolate(icon_zoom - _ICON_FADE_ZOOMS, 0.95, icon_zoom, 1.35)
     return {
         "text-field": ["get", label_field],
         "text-size": _label_text_size(label_config),
-        "text-font": ["Open Sans Regular"],
+        "text-font": label_font,
         "text-variable-anchor": [
             "top",
             "bottom",
@@ -357,14 +363,14 @@ def _point_label_layout(*, label_field: str, label_config: dict, has_icons: bool
     }
 
 
-def _line_label_layout(*, label_field: str, label_config: dict) -> dict:
+def _line_label_layout(*, label_field: str, label_config: dict, label_font: list[str]) -> dict:
     """Line labels follow the path and space out so they do not stack."""
     return {
         "symbol-placement": "line",
         "symbol-spacing": 280,
         "text-field": ["get", label_field],
         "text-size": _label_text_size(label_config),
-        "text-font": ["Open Sans Regular"],
+        "text-font": label_font,
         "text-rotation-alignment": "map",
         "text-pitch-alignment": "viewport",
         "text-max-angle": 25,
@@ -377,12 +383,12 @@ def _line_label_layout(*, label_field: str, label_config: dict) -> dict:
     }
 
 
-def _fill_label_layout(*, label_field: str, label_config: dict) -> dict:
+def _fill_label_layout(*, label_field: str, label_config: dict, label_font: list[str]) -> dict:
     """Polygon labels sit in free space around the feature center."""
     return {
         "text-field": ["get", label_field],
         "text-size": _label_text_size(label_config),
-        "text-font": ["Open Sans Regular"],
+        "text-font": label_font,
         "text-variable-anchor": ["center", "top", "bottom", "left", "right"],
         "text-radial-offset": 0.4,
         "text-justify": "auto",
@@ -403,44 +409,27 @@ def _marker_size_scale(style: dict) -> float:
     return _clamp_marker_size(_marker_config(style).get("size"), 1.0)
 
 
-def _scale_paint_expr(expr: object, scale: float):
-    """Scale a zoom curve or number without nesting ``zoom`` under ``*``.
+def _scale_paint_expr(curve: list, scale: float) -> list:
+    """Scale a zoom ``interpolate`` curve without nesting ``zoom`` under ``*``.
 
-    Mapbox requires ``["zoom"]`` only as the input of a top-level ``interpolate`` /
-    ``step``. So we multiply stop values in place instead of wrapping the curve.
+    Mapbox requires ``["zoom"]`` only as the input of a top-level ``interpolate``,
+    so we multiply stop values in place instead of wrapping the curve.
     """
     if abs(scale - 1.0) < 0.001:
-        return expr
+        return curve
     scale = round(float(scale), 3)
-    if isinstance(expr, (int, float)):
-        return round(float(expr) * scale, 4)
-    if not isinstance(expr, list) or not expr:
-        return expr
-    op = expr[0]
-    if op == "interpolate" and len(expr) >= 5:
-        # ["interpolate", type, input, z1, v1, z2, v2, ...]
-        out = list(expr)
-        for i in range(4, len(out), 2):
-            if isinstance(out[i], (int, float)):
-                out[i] = round(float(out[i]) * scale, 4)
-        return out
-    if op == "step" and len(expr) >= 3:
-        # ["step", input, v0, z1, v1, ...]
-        out = list(expr)
-        if isinstance(out[2], (int, float)):
-            out[2] = round(float(out[2]) * scale, 4)
-        for i in range(4, len(out), 2):
-            if isinstance(out[i], (int, float)):
-                out[i] = round(float(out[i]) * scale, 4)
-        return out
-    return expr
+    # ["interpolate", type, input, z1, v1, z2, v2, ...]
+    out = list(curve)
+    for i in range(4, len(out), 2):
+        out[i] = round(float(out[i]) * scale, 4)
+    return out
 
 
-def _icon_size_expression(style: dict, base_curve: object):
+def _icon_size_expression(style: dict, base_curve: list):
     """Point icon-size: global ``marker.size``, or per ``iconBy`` category size.
 
     Per-value sizes stay Mapbox-valid by putting ``match`` *inside* each zoom stop
-    of the density interpolate (``zoom`` remains the top-level input).
+    of the icon zoom curve (``zoom`` remains the top-level input).
     """
     marker = _marker_config(style)
     icon_by = _as_dict(marker.get("iconBy"))
@@ -464,14 +453,9 @@ def _icon_size_expression(style: dict, base_curve: object):
     if not size_by_key or all(abs(size - default_size) < 0.001 for size in size_by_key.values()):
         return _scale_paint_expr(base_curve, default_size)
 
-    if not isinstance(base_curve, list) or not base_curve or base_curve[0] != "interpolate":
-        return _scale_paint_expr(base_curve, default_size)
-
     out = list(base_curve)
     for i in range(4, len(out), 2):
         base_val = out[i]
-        if not isinstance(base_val, (int, float)):
-            continue
         match_expr: list = ["match", ["to-string", ["get", field]]]
         for key, size in size_by_key.items():
             match_expr.extend([key, round(float(base_val) * size, 4)])
@@ -656,6 +640,7 @@ def build_layer_paint_layers(
     id_prefix: str | None = None,
     replace_style: bool = False,
     replace_label_config: bool = False,
+    label_font: list[str] | None = None,
 ) -> tuple[list[dict], bool, list[str]]:
     """Return ``(style_layers, needs_glyphs, required_icons)``.
 
@@ -666,6 +651,9 @@ def build_layer_paint_layers(
 
     Style modal live preview passes ``replace_style`` / ``replace_label_config`` so
     the draft form fully replaces saved paint (merge would keep stale colorBy etc.).
+
+    ``label_font`` defaults to ``MAPLIBRE_LABEL_FONT`` (share styles with
+    ``MAPLIBRE_GLYPHS``); Mapbox clients pass ``MAPBOX_LABEL_FONT``.
     """
     if replace_style:
         style = dict(style or {})
@@ -698,41 +686,60 @@ def build_layer_paint_layers(
     layout = {"visibility": visibility}
     layers: list[dict] = []
     required_icons: list[str] = []
-    point_size = _marker_size_scale(style)
-    icon_size = _icon_size_expression(style, density["icon_size"])
-    circle_radius = _scale_paint_expr(density["circle_radius"], point_size)
-    icon_halo = density["icon_halo"]
     line_density = density["line_scale"]
 
     if geom in (LayerInfo.GeometryType.POINT, LayerInfo.GeometryType.MULTIPOINT):
-        point_opacity = _point_opacity_paint(layer_opacity, density)
         if _uses_point_icons(style):
             required_icons = _collect_required_icons(style)
-            # Always paint from overview; density only softens size/opacity (never hides).
+            icon_zoom = density["icon_zoom"]
+            fade_start = icon_zoom - _ICON_FADE_ZOOMS
+            # Zoomed out: a small dot in the icon's colour. ``maxzoom`` drops it once
+            # the icon has fully faded in.
+            layers.append(
+                {
+                    "id": f"{prefix}-dot",
+                    "type": "circle",
+                    "source": source_id,
+                    "source-layer": table,
+                    "maxzoom": icon_zoom,
+                    "layout": layout,
+                    "paint": {
+                        "circle-color": fill_color,
+                        "circle-radius": _zoom_interpolate(*_DOT_RADIUS_CURVE),
+                        "circle-stroke-color": "#ffffff",
+                        "circle-stroke-width": 1,
+                        "circle-opacity": _dot_opacity_paint(layer_opacity, density),
+                        "circle-stroke-opacity": _zoom_interpolate(fade_start, 1, icon_zoom, 0),
+                    },
+                }
+            )
+            # Zoomed in: the real icon, crossfading in over the dot.
             layers.append(
                 {
                     "id": f"{prefix}-symbol",
                     "type": "symbol",
                     "source": source_id,
                     "source-layer": table,
+                    "minzoom": fade_start,
                     "layout": {
                         **layout,
                         "icon-image": _icon_image_expression(style),
-                        "icon-size": icon_size,
+                        "icon-size": _icon_size_expression(style, _icon_size_curve(icon_zoom)),
                         "icon-allow-overlap": True,
                         "icon-ignore-placement": True,
-                        "icon-padding": density["icon_padding"],
                     },
                     "paint": {
                         "icon-color": fill_color,
-                        "icon-opacity": point_opacity,
+                        "icon-opacity": _icon_opacity_paint(layer_opacity, density),
                         "icon-halo-color": "#ffffff",
-                        "icon-halo-width": icon_halo,
+                        "icon-halo-width": _zoom_interpolate(fade_start, 0.8, icon_zoom + 2, 1.4),
                         "icon-halo-blur": 0.35,
                     },
                 }
             )
         else:
+            point_opacity = _point_opacity_paint(layer_opacity, density)
+            circle_radius = _scale_paint_expr(density["circle_radius"], _marker_size_scale(style))
             layers.append(
                 {
                     "id": f"{prefix}-circle",
@@ -839,26 +846,35 @@ def build_layer_paint_layers(
     label_field = (label_config.get("field") or "").strip()
     needs_glyphs = bool(label_field)
     if label_field:
+        font = list(label_font or MAPLIBRE_LABEL_FONT)
         is_point = geom in (LayerInfo.GeometryType.POINT, LayerInfo.GeometryType.MULTIPOINT)
         is_line = geom in (
             LayerInfo.GeometryType.LINESTRING,
             LayerInfo.GeometryType.MULTILINESTRING,
         )
+        label_minzoom = density["label_minzoom"]
         if is_point:
+            label_icon_zoom = density["icon_zoom"] if required_icons else None
+            if label_icon_zoom is not None:
+                # Dots stay unlabelled; the name arrives with the icon.
+                label_minzoom = max(label_minzoom, label_icon_zoom - _ICON_FADE_ZOOMS)
             label_layout = _point_label_layout(
                 label_field=label_field,
                 label_config=label_config,
-                has_icons=bool(required_icons),
+                label_font=font,
+                icon_zoom=label_icon_zoom,
             )
         elif is_line:
             label_layout = _line_label_layout(
                 label_field=label_field,
                 label_config=label_config,
+                label_font=font,
             )
         else:
             label_layout = _fill_label_layout(
                 label_field=label_field,
                 label_config=label_config,
+                label_font=font,
             )
         layers.append(
             {
@@ -866,7 +882,7 @@ def build_layer_paint_layers(
                 "type": "symbol",
                 "source": source_id,
                 "source-layer": table,
-                "minzoom": density["label_minzoom"],
+                "minzoom": label_minzoom,
                 "layout": {
                     **layout,
                     **label_layout,

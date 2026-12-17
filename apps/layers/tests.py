@@ -522,19 +522,53 @@ class CategoricalStylePaintTests(TestCase):
         dense_layers = build_layer_paint_layers(layer=dense, source_id="s")[0]
         sparse_icon = next(item for item in sparse_layers if item["id"].endswith("-symbol"))
         dense_icon = next(item for item in dense_layers if item["id"].endswith("-symbol"))
-        # Always visible (no minzoom hide); dense smaller/softer at overview, grows on zoom.
-        self.assertNotIn("minzoom", sparse_icon)
-        self.assertNotIn("minzoom", dense_icon)
-        self.assertFalse(any(item["id"].endswith("-overview") for item in dense_layers))
-        self.assertGreater(
-            sparse_icon["layout"]["icon-size"][4],
-            dense_icon["layout"]["icon-size"][4],
-        )
-        self.assertGreaterEqual(dense_icon["layout"]["icon-size"][4], 0.2)
-        self.assertEqual(dense_icon["paint"]["icon-opacity"][0], "interpolate")
+        # Busier layers stay as dots longer before switching to icons.
+        self.assertLess(sparse_icon["minzoom"], dense_icon["minzoom"])
         sparse_w = build_layer_paint_layers(layer=sparse_line, source_id="s")[0][0]["paint"]["line-width"]
         medium_w = build_layer_paint_layers(layer=medium_line, source_id="s")[0][0]["paint"]["line-width"]
         self.assertGreater(sparse_w[4], medium_w[4])
+
+    def test_icon_markers_are_dots_when_zoomed_out(self):
+        from apps.layers.share_style import build_layer_paint_layers
+
+        owner = get_user_model().objects.create_user("dots", "dots@example.com", "pw-12345!")
+        layer = LayerInfo.objects.create(
+            owner=owner,
+            name="Stations",
+            schema_name="layers_data",
+            table_name="layer_" + "5" * 32,
+            geometry_type=LayerInfo.GeometryType.POINT,
+            feature_count=94,
+            style={
+                "color": "#0F2D53",
+                "opacity": 0.8,
+                "colorBy": {
+                    "field": "line",
+                    "default": "#0F2D53",
+                    "categories": {"red": "#ff0000"},
+                },
+                "marker": {"type": "icon", "icon": "gl-metro"},
+            },
+            label_config={"field": "name"},
+            attribute_schema=[{"name": "line", "type": "text"}, {"name": "name", "type": "text"}],
+        )
+        layers = build_layer_paint_layers(layer=layer, source_id="s")[0]
+        dot, symbol, label = layers
+        self.assertEqual(dot["id"], f"{layer.table_name}-dot")
+        self.assertEqual(dot["type"], "circle")
+        self.assertEqual(symbol["id"], f"{layer.table_name}-symbol")
+        # The dot draws until the icon zoom; the icon fades in over the zoom before it.
+        icon_zoom = dot["maxzoom"]
+        self.assertEqual(symbol["minzoom"], icon_zoom - 1)
+        self.assertEqual(dot["paint"]["circle-opacity"][-2:], [icon_zoom, 0])
+        self.assertEqual(symbol["paint"]["icon-opacity"][3:], [icon_zoom - 1, 0, icon_zoom, 0.8])
+        # Dots keep the icon's categorical colour and stay small.
+        self.assertEqual(dot["paint"]["circle-color"], symbol["paint"]["icon-color"])
+        self.assertLessEqual(max(dot["paint"]["circle-radius"][4::2]), 4)
+        # Dots stay unlabelled: names arrive with the icon, then move out as it grows.
+        self.assertEqual(label["minzoom"], icon_zoom - 1)
+        offset = label["layout"]["text-radial-offset"]
+        self.assertEqual(offset[3:], [icon_zoom - 1, 0.95, icon_zoom, 1.35])
 
     def test_marker_size_scales_icons_and_circles(self):
         from apps.layers.share_style import build_layer_paint_layers
@@ -573,12 +607,12 @@ class CategoricalStylePaintTests(TestCase):
             table_name="layer_" + "e" * 32,
             style={"color": "#0F2D53", "marker": {"type": "circle", "size": 1.5}},
         )
-        default_size = build_layer_paint_layers(layer=icon_default, source_id="s")[0][0][
-            "layout"
-        ]["icon-size"]
-        large_size = build_layer_paint_layers(layer=icon_large, source_id="s")[0][0]["layout"][
-            "icon-size"
-        ]
+        def symbol_of(layer):
+            layers = build_layer_paint_layers(layer=layer, source_id="s")[0]
+            return next(item for item in layers if item["id"].endswith("-symbol"))
+
+        default_size = symbol_of(icon_default)["layout"]["icon-size"]
+        large_size = symbol_of(icon_large)["layout"]["icon-size"]
         circle_base = build_layer_paint_layers(layer=circle_default, source_id="s")[0][0][
             "paint"
         ]["circle-radius"]
@@ -621,7 +655,8 @@ class CategoricalStylePaintTests(TestCase):
             },
             attribute_schema=[{"name": "station_type", "type": "text"}],
         )
-        symbol = build_layer_paint_layers(layer=layer, source_id="s")[0][0]
+        layers = build_layer_paint_layers(layer=layer, source_id="s")[0]
+        symbol = next(item for item in layers if item["id"].endswith("-symbol"))
         icon_size = symbol["layout"]["icon-size"]
         self.assertEqual(icon_size[0], "interpolate")
         self.assertEqual(icon_size[2], ["zoom"])
@@ -633,6 +668,41 @@ class CategoricalStylePaintTests(TestCase):
         bus_idx = first_stop.index("bus")
         self.assertAlmostEqual(first_stop[metro_idx + 1] / first_stop[bus_idx + 1], 4.0, places=4)
         self.assertEqual(symbol["layout"]["icon-image"][0], "match")
+
+    def test_label_font_matches_each_glyph_server(self):
+        from apps.layers.share_style import (
+            MAPBOX_LABEL_FONT,
+            MAPLIBRE_GLYPHS,
+            MAPLIBRE_LABEL_FONT,
+            build_layer_paint_layers,
+            build_share_style,
+        )
+
+        owner = get_user_model().objects.create_user("font", "font@example.com", "pw-12345!")
+        layer = LayerInfo.objects.create(
+            owner=owner,
+            name="Named stops",
+            schema_name="layers_data",
+            table_name="layer_" + "6" * 32,
+            geometry_type=LayerInfo.GeometryType.POINT,
+            label_config={"field": "name"},
+            attribute_schema=[{"name": "name", "type": "text"}],
+        )
+
+        def label_font(layers):
+            return next(item for item in layers if item["id"].endswith("-label"))["layout"][
+                "text-font"
+            ]
+
+        # Share styles ship MapLibre glyphs, so their labels use a font that server has.
+        doc = build_share_style(layer=layer, tiles_url="http://t/{z}/{x}/{y}.pbf")
+        self.assertEqual(doc["glyphs"], MAPLIBRE_GLYPHS)
+        self.assertEqual(label_font(doc["layers"]), MAPLIBRE_LABEL_FONT)
+        # The Mapbox builder renders with Mapbox glyphs and its own font stack.
+        builder_layers = build_layer_paint_layers(
+            layer=layer, source_id="s", label_font=MAPBOX_LABEL_FONT
+        )[0]
+        self.assertEqual(label_font(builder_layers), MAPBOX_LABEL_FONT)
 
     def test_share_style_exposes_required_icons(self):
         from apps.layers.share_style import build_share_style

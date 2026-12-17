@@ -3,7 +3,11 @@ from rest_framework import serializers
 from apps.accounts.serializers import UserSummarySerializer
 from apps.layers.models import LayerGroup, LayerInfo
 from apps.layers.serializers import LayerInfoSerializer, ShareLinkSerializer
-from apps.layers.share_style import build_layer_paint_layers, build_style_legend
+from apps.layers.share_style import (
+    MAPBOX_LABEL_FONT,
+    build_layer_paint_layers,
+    build_style_legend,
+)
 
 from .models import MapLayer, MapProject, MapShare, MapShareLink
 
@@ -41,6 +45,7 @@ class MapLayerSerializer(serializers.ModelSerializer):
                 opacity=obj.opacity,
                 visibility="visible" if obj.visible else "none",
                 id_prefix=f"layer-{obj.id}",
+                label_font=MAPBOX_LABEL_FONT,
             )
         return cache[key]
 
