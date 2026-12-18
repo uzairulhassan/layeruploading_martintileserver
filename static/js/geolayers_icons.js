@@ -1,6 +1,6 @@
 /**
  * Built-in SDF point icons for GeoLayers (Mapbox GL / MapLibre).
- * White shapes on transparent canvas → tinted via paint `icon-color`.
+ * White shapes on transparent canvas to tinted via paint `icon-color`.
  * Shapes stay bold so they remain readable at city-overview icon sizes.
  */
 (function (global) {
@@ -174,7 +174,7 @@
     return ctx.getImageData(0, 0, SIZE, SIZE);
   }
 
-  /** Colored icon PNG for legends — same glyph as MapLibre SDF icons on the map. */
+  /** Colored icon PNG for legends, the same glyph as MapLibre SDF icons on the map. */
   function legendIconDataUrl(iconId, color) {
     const { canvas, ctx } = makeCanvas();
     const fill = /^#[0-9a-fA-F]{6}$/.test(String(color || "").trim())
@@ -204,7 +204,6 @@
   }
 
   global.GeoLayersIcons = {
-    ICON_IDS,
     ICON_OPTIONS,
     ensureGeoLayersIcons,
     legendIconDataUrl,

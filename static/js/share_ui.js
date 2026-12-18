@@ -24,7 +24,7 @@ window.ShareUi = (function () {
     btn.disabled = !!busy;
     btn.classList.toggle("is-generating", !!busy);
     panel?.classList.toggle("is-generating", !!busy);
-    if (label) label.textContent = busy ? "Generating..." : "Generate link";
+    if (label) label.textContent = busy ? "Creating..." : "Create link";
   }
 
   function setTab(tab) {
@@ -112,7 +112,7 @@ window.ShareUi = (function () {
 
   function formatExpiryLabel(link) {
     if (link.never_expires || !link.expires_at) {
-      return `<span class="external-pill external-pill-live"><span class="external-pill-dot" aria-hidden="true"></span>No expiry</span>`;
+      return `<span class="external-pill external-pill-live"><span class="external-pill-dot" aria-hidden="true"></span>Never expires</span>`;
     }
     if (link.is_expired) {
       return `<span class="external-pill external-pill-expired"><span class="external-pill-dot" aria-hidden="true"></span>Expired ${Auth.formatAppDate(link.expires_at)}</span>`;
@@ -135,7 +135,7 @@ window.ShareUi = (function () {
     const isNew = highlightId && String(link.id) === String(highlightId);
     const shareUrl = Auth.escapeHtml(link.style_url);
     const copyDisabled = inactive
-      ? `disabled title="${link.is_blocked ? "Blocked links cannot be copied" : "Expired links cannot be copied"}"`
+      ? `disabled title="${link.is_blocked ? "Blocked links can't be copied" : "Expired links can't be copied"}"`
       : `data-copy-link="${shareUrl}"`;
     const statsHtml = stats.length
       ? `<div class="external-stats" aria-label="Usage">${stats.map((stat) => `
@@ -189,7 +189,7 @@ window.ShareUi = (function () {
   function renderGroupedLinks(listEl, links, { statsForLink, onRevoke } = {}) {
     setCount("share-links-count", links.length);
     if (!links.length) {
-      listEl.innerHTML = emptyState(icons.link, "No links yet. Generate your first one above.");
+      listEl.innerHTML = emptyState(icons.link, "No links yet.");
       return;
     }
 
@@ -206,13 +206,13 @@ window.ShareUi = (function () {
       sections.push(...active.map(card));
     }
     if (inactive.length) {
-      sections.push(`<li class="share-links-group-title" aria-hidden="true">Expired / blocked</li>`);
+      sections.push(`<li class="share-links-group-title" aria-hidden="true">Expired or blocked</li>`);
       sections.push(...inactive.map(card));
     }
     listEl.innerHTML = sections.join("");
 
     listEl.querySelectorAll("[data-copy-link]").forEach((btn) => {
-      btn.addEventListener("click", () => copyWithFeedback(btn.dataset.copyLink, btn, "Share URL copied."));
+      btn.addEventListener("click", () => copyWithFeedback(btn.dataset.copyLink, btn, "Link copied."));
     });
     listEl.querySelectorAll("[data-revoke-link]").forEach((btn) => {
       btn.addEventListener("click", () => onRevoke?.(btn.dataset.revokeLink));
@@ -293,7 +293,7 @@ window.ShareUi = (function () {
       }, 1800);
       Toast.success(successText || "Copied.");
     } catch {
-      Toast.error("Copy failed. Select the text and copy manually.");
+      Toast.error("Couldn't copy. Select the link and copy it yourself.");
     }
   }
 
@@ -337,7 +337,7 @@ window.ShareUi = (function () {
     list.innerHTML = `<li class="share-empty">Loading...</li>`;
     const res = await Auth.apiFetch(listUrl);
     if (!res.ok) {
-      list.innerHTML = `<li class="share-empty">Could not load share links.</li>`;
+      list.innerHTML = `<li class="share-empty">Couldn't load share links.</li>`;
       return;
     }
     const links = await res.json();
@@ -375,7 +375,7 @@ window.ShareUi = (function () {
         const results = data.results || data;
         if (!box) return;
         if (!results.length) {
-          box.innerHTML = `<p class="share-empty-inline muted">No users found.</p>`;
+          box.innerHTML = `<p class="share-empty-inline muted">No one matches that name.</p>`;
           return;
         }
         box.innerHTML = `<div class="share-results-list">${results.map((u) => Auth.renderShareHit(u)).join("")}</div>`;
@@ -405,7 +405,7 @@ window.ShareUi = (function () {
           body: { shared_with: selectedUser.id, permission },
         });
         if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, cfg.shareError || "Could not share."));
+          throw new Error(await Toast.fromResponse(res, cfg.shareError || "Couldn't share."));
         }
         selectedUser = null;
         document.getElementById("share-search").value = "";
@@ -413,7 +413,7 @@ window.ShareUi = (function () {
         await cfg.afterPeopleChange?.();
         Toast.success(cfg.shareSuccess || "Shared.");
       } catch (err) {
-        Toast.error(err.message || cfg.shareError || "Could not share.");
+        Toast.error(err.message || cfg.shareError || "Couldn't share.");
         btn.disabled = false;
       }
     });
@@ -427,7 +427,7 @@ window.ShareUi = (function () {
       try {
         body = await buildCreateBody();
       } catch (err) {
-        Toast.error(err.message || "Could not generate the link.");
+        Toast.error(err.message || "Couldn't generate the link.");
         return;
       }
 
@@ -438,7 +438,7 @@ window.ShareUi = (function () {
           body,
         });
         if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Could not generate the link."));
+          throw new Error(await Toast.fromResponse(res, "Couldn't generate the link."));
         }
         const created = await res.json().catch(() => null);
         markNewLink(created?.id || null);
@@ -449,9 +449,9 @@ window.ShareUi = (function () {
           includeLayerCount: !!cfg.includeLayerCount,
           onRevoke: (linkId) => cfg.onRevoke?.(resourceId, linkId),
         });
-        Toast.success("Share link ready.");
+        Toast.success("Link created.");
       } catch (err) {
-        Toast.error(err.message || "Could not generate the link.");
+        Toast.error(err.message || "Couldn't generate the link.");
       } finally {
         setGenerateBusy(false);
       }
@@ -466,7 +466,7 @@ window.ShareUi = (function () {
       try {
         const res = await Auth.apiFetch(cfg.revokeUrl(resourceId, linkId), { method: "DELETE" });
         if (!res.ok && res.status !== 204) {
-          throw new Error(await Toast.fromResponse(res, "Could not revoke link."));
+          throw new Error(await Toast.fromResponse(res, "Couldn't revoke link."));
         }
         Auth.closeModal("revoke-link-modal");
         await loadShareLinks({
@@ -476,7 +476,7 @@ window.ShareUi = (function () {
         });
         Toast.success("Link revoked.");
       } catch (err) {
-        Toast.error(err.message || "Could not revoke link.");
+        Toast.error(err.message || "Couldn't revoke link.");
       } finally {
         btn.disabled = false;
       }

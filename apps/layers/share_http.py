@@ -1,4 +1,4 @@
-"""Shared HTTP helpers for public Layer/Map URL endpoints (``/x/…``, ``/m/…``)."""
+"""Shared HTTP helpers for public Layer/Map URL endpoints (``/x/...``, ``/m/...``)."""
 from __future__ import annotations
 
 import urllib.error
@@ -12,7 +12,7 @@ from .tile_auth import SHARE_DENY_MESSAGE, SHARE_DENY_STATUS
 
 
 def cors(response: HttpResponse) -> HttpResponse:
-    """Share links are token-auth'd with no cookies — wildcard CORS is intentional."""
+    """Share links are token-auth'd with no cookies, so wildcard CORS is intentional."""
     response["Access-Control-Allow-Origin"] = "*"
     response["X-Content-Type-Options"] = "nosniff"
     return response

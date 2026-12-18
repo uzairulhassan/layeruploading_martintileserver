@@ -44,9 +44,9 @@
   }
 
   function formatDate(iso) {
-    if (!iso) return "—";
+    if (!iso) return "Not set";
     const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return "—";
+    if (Number.isNaN(date.getTime())) return "Not set";
     return date.toLocaleDateString(undefined, {
       year: "numeric",
       month: "long",
@@ -65,16 +65,12 @@
     })}.`;
   }
 
-  function initialsFromUsername(username) {
-    return String(username || "?").trim().slice(0, 2).toUpperCase() || "?";
-  }
-
   function renderAvatar(user) {
     if (!avatarEl) return;
     if (user.avatar_url) {
       avatarEl.innerHTML = `<img src="${Auth.escapeHtml(user.avatar_url)}" alt="">`;
     } else {
-      avatarEl.innerHTML = `<span class="avatar-initials">${Auth.escapeHtml(initialsFromUsername(user.username))}</span>`;
+      avatarEl.innerHTML = `<span class="avatar-initials">${Auth.escapeHtml(Auth.userInitials(user))}</span>`;
     }
     avatarRemoveBtn?.classList.toggle("hidden", !user.avatar_url);
     Auth.syncHeaderAvatar(user);
@@ -219,7 +215,7 @@
     const response = await Auth.apiFetch("/api/auth/me/");
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      Toast.error(Toast.fromApiBody(body, "Could not load profile.", { status: response.status }));
+      Toast.error(Toast.fromApiBody(body, "Couldn't load profile.", { status: response.status }));
       return;
     }
     applyProfile(body);
@@ -245,12 +241,12 @@
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(Toast.fromApiBody(body, "Upload failed.", { status: response.status }));
+        throw new Error(Toast.fromApiBody(body, "Couldn't upload the file.", { status: response.status }));
       }
       applyProfile(body);
       Toast.success("Profile photo updated.");
     } catch (err) {
-      Toast.error(err.message || "Upload failed.");
+      Toast.error(err.message || "Couldn't upload the file.");
     } finally {
       avatarInput.value = "";
     }
@@ -261,12 +257,12 @@
       const response = await Auth.apiFetch("/api/auth/me/avatar/", { method: "DELETE" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(Toast.fromApiBody(body, "Could not remove photo.", { status: response.status }));
+        throw new Error(Toast.fromApiBody(body, "Couldn't remove photo.", { status: response.status }));
       }
       applyProfile(body);
       Toast.success("Profile photo removed.");
     } catch (err) {
-      Toast.error(err.message || "Could not remove photo.");
+      Toast.error(err.message || "Couldn't remove photo.");
     }
   });
 
@@ -304,19 +300,19 @@
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(Toast.fromApiBody(body, "Could not save changes.", { status: response.status }));
+        throw new Error(Toast.fromApiBody(body, "Couldn't save changes.", { status: response.status }));
       }
       applyProfile(body);
-      Toast.success("Account updated.");
+      Toast.success("Changes saved.");
     } catch (err) {
-      Toast.error(err.message || "Could not save changes.");
+      Toast.error(err.message || "Couldn't save changes.");
       updateSaveState();
     }
   });
 
   document.addEventListener("DOMContentLoaded", () => {
     loadProfile().catch(() => {
-      Toast.error("Could not load profile.");
+      Toast.error("Couldn't load profile.");
     });
   });
 })();

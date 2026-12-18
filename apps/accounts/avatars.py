@@ -1,4 +1,4 @@
-"""Avatar sanitization — re-encode uploads with Pillow before storage."""
+"""Avatar sanitization: re-encode uploads with Pillow before storage."""
 from __future__ import annotations
 
 from io import BytesIO
@@ -15,14 +15,14 @@ def sanitize_avatar_upload(uploaded_file) -> ContentFile:
     """Decode pixels and rewrite as JPEG/PNG (drops EXIF / polyglot payloads)."""
     size = getattr(uploaded_file, "size", None)
     if size is not None and size > AVATAR_MAX_BYTES:
-        raise serializers.ValidationError("Image must be 2 MB or smaller.")
+        raise serializers.ValidationError("Use an image of 2 MB or less.")
 
     try:
         uploaded_file.seek(0)
         image = Image.open(uploaded_file)
         image.load()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise serializers.ValidationError("Use a valid JPG or PNG image.") from exc
+        raise serializers.ValidationError("Use a JPG or PNG image.") from exc
 
     image = ImageOps.exif_transpose(image) or image
     image.thumbnail((AVATAR_MAX_EDGE, AVATAR_MAX_EDGE), Image.Resampling.LANCZOS)
@@ -37,5 +37,5 @@ def sanitize_avatar_upload(uploaded_file) -> ContentFile:
 
     data = buffer.getvalue()
     if len(data) > AVATAR_MAX_BYTES:
-        raise serializers.ValidationError("Image must be 2 MB or smaller after processing.")
+        raise serializers.ValidationError("The image is still over 2 MB after resizing. Try a smaller one.")
     return ContentFile(data, name=filename)

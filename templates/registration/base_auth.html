@@ -6,23 +6,24 @@
 {% endblock %}
 {% block content %}
 <div class="auth-stage">
-  {% include "registration/include_auth_bg.html" %}
   <div class="auth-stage-content">
     <header class="auth-brand">
-      <img
-        class="brand-logo"
-        src="{% static 'images/geotrak-layers-logo-white.png' %}"
-        alt="GeoTrak Layers"
-        width="280"
-        height="82"
-        decoding="async"
-      >
-      <p class="auth-brand-tag">Shapefiles to shareable web maps</p>
+      <a href="{% url 'core:login' %}" aria-label="GeoTrak Layers">
+        {% include "includes/brand_logo.html" %}
+      </a>
     </header>
     <section class="auth-frame">
       {% block auth_panel %}{% endblock %}
     </section>
+    <footer class="auth-legal">GeoTrak Layers</footer>
   </div>
+  <aside class="auth-showcase" aria-hidden="true">
+    {% include "registration/include_auth_bg.html" %}
+    <div class="auth-showcase-copy">
+      <p class="auth-showcase-title">From shapefile to shared map in minutes.</p>
+      <p class="auth-showcase-text">Upload your GIS data, style it, and share it with any app that reads vector tiles.</p>
+    </div>
+  </aside>
 </div>
 {% endblock %}
 {% block extra_scripts %}

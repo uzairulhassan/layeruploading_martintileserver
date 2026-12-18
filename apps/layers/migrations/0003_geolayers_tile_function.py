@@ -1,4 +1,4 @@
-# Creates layers_data.geolayers_tile() — the single Martin function source that
+# Creates layers_data.geolayers_tile(), the single Martin function source that
 # serves every uploaded layer_<uuid> table as MVT via ?layer=<table>.
 
 from django.db import migrations

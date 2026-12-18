@@ -4,7 +4,7 @@ Client-facing bodies always look like::
 
     {
       "code": "VALIDATION_ERROR",
-      "message": "Please fix the highlighted fields.",
+      "message": "Check the highlighted fields.",
       "detail": "<same as message>",
       "request_id": "...",
       "errors": { ... } | null
@@ -33,8 +33,8 @@ class ErrorCode:
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
-INTERNAL_ERROR_MESSAGE = "Something went wrong. Please try again."
-VALIDATION_ERROR_MESSAGE = "Please fix the highlighted fields."
+INTERNAL_ERROR_MESSAGE = "Something went wrong. Try again."
+VALIDATION_ERROR_MESSAGE = "Check the highlighted fields."
 
 
 class PublicError(Exception):

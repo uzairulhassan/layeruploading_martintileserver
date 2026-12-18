@@ -1,6 +1,6 @@
 """Branded HTML error pages for browsers; JSON for /api/ (and JSON Accept).
 
-Complements the DRF exception handler — does not replace it. Tile/Nginx deny
+Complements the DRF exception handler rather than replacing it. Tile/Nginx deny
 bodies stay plain text and are out of scope here.
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ def permission_denied(request, exception=None):
         return _json_error(
             request,
             code=ErrorCode.PERMISSION_DENIED,
-            message="You do not have permission to perform this action.",
+            message="You don't have permission to do that.",
             status_code=403,
         )
     return _html_error(request, "errors/403.html", status_code=403)
@@ -102,7 +102,7 @@ def permission_denied(request, exception=None):
 
 @requires_csrf_token
 def server_error(request):
-    """Django ``handler500`` — never expose exception text to the client."""
+    """Django ``handler500``. Never expose exception text to the client."""
     if _wants_json(request):
         return _json_error(
             request,

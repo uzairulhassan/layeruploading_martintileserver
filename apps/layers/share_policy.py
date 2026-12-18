@@ -37,7 +37,7 @@ def validate_share_expires_at(value):
         return value
     now = timezone.now()
     if value <= now:
-        raise serializers.ValidationError("Expiry must be in the future.")
+        raise serializers.ValidationError("Pick an expiry date in the future.")
     max_ttl = share_link_max_ttl()
     if value > now + max_ttl:
         raise serializers.ValidationError(

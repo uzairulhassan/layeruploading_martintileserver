@@ -1,6 +1,6 @@
 """Post-login return paths for GeoLayers HTML pages.
 
-Home uses a clean `/login/`. Deep links keep a safe `?next=…` (Django's
+Home uses a clean `/login/`. Deep links keep a safe `?next=...` (Django's
 `REDIRECT_FIELD_NAME`) and are honored after sign-in.
 """
 

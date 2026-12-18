@@ -63,7 +63,7 @@ class LayerViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
-        """Shapefile .zip → one layer. KML/KMZ → a group with one layer per geometry type."""
+        """Shapefile .zip to one layer. KML/KMZ to a group with one layer per geometry type."""
         upload_serializer = LayerUploadSerializer(data=request.data)
         upload_serializer.is_valid(raise_exception=True)
         data = upload_serializer.validated_data
@@ -75,7 +75,7 @@ class LayerViewSet(viewsets.ModelViewSet):
         }
         context = self.get_serializer_context()
 
-        # PublicError / LayerImportError → global handler (safe body, no ogr2ogr stderr).
+        # PublicError / LayerImportError to global handler (safe body, no ogr2ogr stderr).
         if is_kml_upload(data["file"].name):
             group = import_kml(**upload_kwargs)
             payload = {"group": LayerGroupSerializer(group, context=context).data}
@@ -152,7 +152,7 @@ class LayerViewSet(viewsets.ModelViewSet):
         if shared_with.id == layer.owner_id:
             return error_response(
                 request,
-                message="Cannot share a layer with its owner.",
+                message="You can't share a layer with its owner.",
                 code=ErrorCode.BAD_REQUEST,
             )
 
@@ -169,7 +169,7 @@ class LayerViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def unshare(self, request, pk=None):
         layer = self.get_object()
-        if denied := _owner_forbidden(request, layer, request.user, "Only the owner can modify sharing."):
+        if denied := _owner_forbidden(request, layer, request.user, "Only the owner can change sharing."):
             return denied
 
         user_id = request.data.get("user_id")
@@ -177,7 +177,7 @@ class LayerViewSet(viewsets.ModelViewSet):
         if not deleted:
             return error_response(
                 request,
-                message="Share not found.",
+                message="That share doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )
@@ -188,7 +188,7 @@ class LayerViewSet(viewsets.ModelViewSet):
         """List or create revocable external share links for this layer."""
         layer = self.get_object()
         if denied := _owner_forbidden(
-            request, layer, request.user, "Only the owner can manage external share links."
+            request, layer, request.user, "Only the owner can manage links."
         ):
             return denied
 
@@ -207,7 +207,7 @@ class LayerViewSet(viewsets.ModelViewSet):
     def revoke_share_link(self, request, pk=None, link_id=None):
         layer = self.get_object()
         if denied := _owner_forbidden(
-            request, layer, request.user, "Only the owner can manage external share links."
+            request, layer, request.user, "Only the owner can manage links."
         ):
             return denied
 
@@ -215,7 +215,7 @@ class LayerViewSet(viewsets.ModelViewSet):
         if not deleted:
             return error_response(
                 request,
-                message="Share link not found.",
+                message="That link doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )
@@ -269,7 +269,7 @@ class LayerGroupViewSet(
         if shared_with.id == group.owner_id:
             return error_response(
                 request,
-                message="Cannot share a group with its owner.",
+                message="You can't share a group with its owner.",
                 code=ErrorCode.BAD_REQUEST,
             )
 
@@ -290,13 +290,13 @@ class LayerGroupViewSet(
     def unshare(self, request, pk=None):
         """Remove one user's access to every layer in the group."""
         group = self.get_object()
-        if denied := self._group_owner_forbidden(request, group, "Only the owner can modify sharing."):
+        if denied := self._group_owner_forbidden(request, group, "Only the owner can change sharing."):
             return denied
         deleted, _ = LayerShare.objects.filter(layer__group=group, shared_with_id=request.data.get("user_id")).delete()
         if not deleted:
             return error_response(
                 request,
-                message="Share not found.",
+                message="That share doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )

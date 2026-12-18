@@ -82,7 +82,7 @@ class MapShare(models.Model):
 class MapShareLink(models.Model):
     """Revocable public Map URL for a map composition (no account required).
 
-    Primary link: ``/m/<token>/style.json`` (visible layers, styles, viewport — live).
+    Primary link: ``/m/<token>/style.json`` (visible layers, styles, viewport, live).
     Per-layer tiles: ``/m/<token>/<layer_table>/{z}/{x}/{y}.pbf`` (visible tables only).
     ``expires_at`` may be null (never expires; still revocable / blockable).
     """
@@ -106,7 +106,7 @@ class MapShareLink(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.map.name} link ({self.token[:8]}…)"
+        return f"{self.map.name} link ({self.token[:8]}...)"
 
     @property
     def is_expired(self) -> bool:

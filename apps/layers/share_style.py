@@ -35,7 +35,7 @@ Style JSON (backward compatible)::
     }
 
 Editor writes ``categories`` as ``{icon, size}``. Readers still accept legacy string
-values (``"gl-square"`` → icon + ``marker.size`` / ``defaultSize``).
+values (``"gl-square"`` to icon + ``marker.size`` / ``defaultSize``).
 
 ``marker.size`` scales density zoom curves for circles and for icons when Icon by is
 off (same icon for all). With ``iconBy``, each category uses its own ``size``.
@@ -172,7 +172,7 @@ def _icon_size_curve(icon_zoom: int) -> list:
     return _zoom_interpolate(*stops)
 
 
-# Built-in SDF icon ids — keep aligned with static/js/geolayers_icons.js ICON_OPTIONS.
+# Built-in SDF icon ids. Keep aligned with static/js/geolayers_icons.js ICON_OPTIONS.
 GEOLAYERS_ICON_IDS = (
     "gl-poi",
     "gl-station",
@@ -230,7 +230,7 @@ def _icon_category_spec(
 
 
 def _match_expression(field: str, categories: dict, default, *, coerce_icon: bool = False):
-    """Build ``["match", ["to-string", ["get", field]], key, val, …, default]``.
+    """Build ``["match", ["to-string", ["get", field]], key, val, ..., default]``.
 
     ``to-string`` keeps numeric MVT attributes comparable to string category keys.
     """
@@ -254,7 +254,7 @@ def _match_expression(field: str, categories: dict, default, *, coerce_icon: boo
 
 
 def _color_expression(style: dict, *, fallback: str, kml_column: str | None = None):
-    """Resolve paint color: colorBy → KML source colour → fixed fallback."""
+    """Resolve paint color: colorBy to KML source colour to fixed fallback."""
     color_by = _as_dict(style.get("colorBy"))
     field = (color_by.get("field") or "").strip()
     if field:
@@ -536,7 +536,7 @@ def build_style_legend(
     """Build an end-user legend from categorical ``colorBy`` / ``iconBy`` style.
 
     Returns ``None`` when there are no attribute categories. Icon markers use glyph
-    swatches (never circles). Split ``colorBy`` / ``iconBy`` fields → icon-shape
+    swatches (never circles). Split ``colorBy`` / ``iconBy`` fields to icon-shape
     rows only (colors stay on the color-coded layer or the same-field section).
     """
     style = style if isinstance(style, dict) else {}

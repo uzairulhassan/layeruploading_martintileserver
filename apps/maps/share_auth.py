@@ -1,4 +1,4 @@
-"""Authorize and meter external map share tile requests (``/m/<token>/…``)."""
+"""Authorize and meter external map share tile requests (``/m/<token>/...``)."""
 from __future__ import annotations
 
 import re

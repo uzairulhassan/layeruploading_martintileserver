@@ -111,7 +111,7 @@ class MapProjectSerializer(serializers.ModelSerializer):
 
 
 class AddMapLayerSerializer(serializers.Serializer):
-    """Add one ``layer``, or every layer of a KML/KMZ ``group`` (polygons → lines → points)."""
+    """Add one ``layer``, or every layer of a KML/KMZ ``group`` (polygons to lines to points)."""
 
     layer = serializers.PrimaryKeyRelatedField(queryset=LayerInfo.objects.all(), required=False)
     group = serializers.PrimaryKeyRelatedField(queryset=LayerGroup.objects.all(), required=False)
@@ -157,5 +157,5 @@ class MapShareLinkSerializer(ShareLinkSerializer):
         }
 
     def get_layer_count(self, obj):
-        """Visible layers only — matches what `/m/<token>/style.json` publishes."""
+        """Visible layers only. Matches what `/m/<token>/style.json` publishes."""
         return obj.map.map_layers.filter(visible=True).count()

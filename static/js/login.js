@@ -27,10 +27,10 @@
 
     try {
       await Auth.login(username, password);
-      Toast.flash("Signed in successfully.");
+      Toast.flash("Signed in.");
       window.location.href = destination;
     } catch (err) {
-      Toast.error(err.message || "Sign in failed.");
+      Toast.error(err.message || "Couldn't sign you in.");
       if (submitBtn) submitBtn.disabled = false;
     }
   });

@@ -54,7 +54,7 @@ const Toast = (() => {
     el.innerHTML = `
       <span class="toast-icon">${iconFor(kind)}</span>
       <p class="toast-message">${escapeHtml(text)}</p>
-      <button type="button" class="toast-close" aria-label="Dismiss">×</button>
+      <button type="button" class="toast-close" aria-label="Dismiss"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     `;
 
     const remove = () => {
@@ -115,13 +115,13 @@ const Toast = (() => {
   }
 
   /** Human-readable message from a parsed API JSON body. */
-  function fromApiBody(body, fallback = "Request failed.", options = {}) {
+  function fromApiBody(body, fallback = "Something went wrong.", options = {}) {
     if (typeof Auth !== "undefined" && Auth.formatApiErrors) {
       return Auth.formatApiErrors(body, fallback, options);
     }
     if (options.status >= 500 || (body && body.code === "INTERNAL_ERROR")) {
       const ref = body && body.request_id ? ` (Ref: ${body.request_id})` : "";
-      return `Something went wrong. Please try again.${ref}`;
+      return `Something went wrong. Try again.${ref}`;
     }
     if (body && typeof body.message === "string" && body.message.trim()) return body.message.trim();
     if (body && typeof body.detail === "string") return body.detail;
@@ -129,7 +129,7 @@ const Toast = (() => {
   }
 
   /** Human-readable message from a failed fetch Response. */
-  async function fromResponse(response, fallback = "Request failed.") {
+  async function fromResponse(response, fallback = "Something went wrong.") {
     const body = await response.json().catch(() => ({}));
     return fromApiBody(body, fallback, { status: response.status });
   }

@@ -26,7 +26,7 @@ def client_ip_from_request(request) -> str:
     """Client IP for lockout keys.
 
     Prefer ``X-Real-IP`` (Nginx sets this to ``$remote_addr``). Do not trust the
-    first ``X-Forwarded-For`` hop — clients can spoof it and weaken lockout.
+    first ``X-Forwarded-For`` hop, because clients can spoof it and weaken lockout.
     """
     real_ip = (request.META.get("HTTP_X_REAL_IP") or "").strip()
     if real_ip:

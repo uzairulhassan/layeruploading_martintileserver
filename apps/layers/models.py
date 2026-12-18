@@ -46,7 +46,7 @@ class LayerInfo(models.Model):
 
     Features live in ``schema_name.table_name`` (not a Django model) because
     each upload has its own attribute schema. Martin serves every table via
-    ``layers_data.geolayers_tile(?layer=…)``. This row tracks ownership, style,
+    ``layers_data.geolayers_tile(?layer=...)``. This row tracks ownership, style,
     labels and sharing. Layers split out of one KML/KMZ share a ``group``.
     """
 
@@ -157,7 +157,7 @@ class LayerShareLink(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.layer.name} link ({self.token[:8]}…)"
+        return f"{self.layer.name} link ({self.token[:8]}...)"
 
     @property
     def is_expired(self) -> bool:

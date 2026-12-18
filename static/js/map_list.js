@@ -7,28 +7,23 @@ const MAP_ICONS = {
   open: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5" stroke="currentColor" stroke-width="1.7"/><path d="M10 14 19 5" stroke="currentColor" stroke-width="1.7"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" stroke="currentColor" stroke-width="1.7"/></svg>',
   share: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="12" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="19" r="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M8.4 13.2l7.2 4.1M15.6 6.7l-7.2 4.1" stroke="currentColor" stroke-width="1.7"/></svg>',
   delete: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14" stroke="currentColor" stroke-width="1.7"/><path d="M9 7V5h6v2" stroke="currentColor" stroke-width="1.7"/><path d="M8 7l1 12h6l1-12" stroke="currentColor" stroke-width="1.7"/></svg>',
-  access: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="2.6" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="10.5" r="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M4.8 18c1.1-2.3 2.9-3.5 5-3.5 1.2 0 2.2.3 3.1.9M13.8 15.8c1.5-.5 3-.3 4.4 1.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
 };
 
 function findMap(id) {
   return CURRENT_MAPS.find((m) => String(m.id) === String(id));
 }
 
-function permissionLabel(permission) {
-  return String(permission || "").replace(/_/g, " ");
-}
-
 async function loadMaps() {
   try {
     const res = await Auth.apiFetch("/api/maps/?page_size=500");
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not load maps."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't load maps."));
     }
     const data = await res.json();
     CURRENT_MAPS = data.results || data;
     renderMaps();
   } catch (err) {
-    Toast.error(err.message || "Could not load maps.");
+    Toast.error(err.message || "Couldn't load maps.");
     CURRENT_MAPS = [];
     renderMaps();
   }
@@ -55,12 +50,12 @@ function ownerLabel(map) {
 
 function emptyStateMessage() {
   if (MAP_FILTER === "owned") {
-    return { title: "No created maps", body: "Create a map to get started." };
+    return { title: "No maps of your own yet", body: "Create a map to get started." };
   }
   if (MAP_FILTER === "shared") {
-    return { title: "No shared maps", body: "Maps shared with you will appear here." };
+    return { title: "No shared maps", body: "Maps others share with you show up here." };
   }
-  return { title: "No maps yet", body: "Create one to overlay your layers." };
+  return { title: "No maps yet", body: "Create a map to bring your layers together." };
 }
 
 function actionButton(action, id, label, danger = false) {
@@ -94,7 +89,7 @@ function renderMaps() {
   if (!maps.length) {
     const empty = emptyStateMessage();
     const title = MAP_SEARCH.trim() ? "No matching maps" : empty.title;
-    const body = MAP_SEARCH.trim() ? "Try a different search term." : empty.body;
+    const body = MAP_SEARCH.trim() ? "Try another search." : empty.body;
     tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><strong>${title}</strong>${body}</div></td></tr>`;
     return;
   }
@@ -108,12 +103,7 @@ function renderMaps() {
       </td>
       <td data-label="Layers"><span class="cell-count">${map.map_layers.length}</span></td>
       <td data-label="Owner">${Auth.escapeHtml(ownerLabel(map))}</td>
-      <td data-label="Access">
-        <span class="badge badge-access">
-          <span class="badge-icon" aria-hidden="true">${MAP_ICONS.access}</span>
-          ${Auth.escapeHtml(permissionLabel(map.my_permission))}
-        </span>
-      </td>
+      <td data-label="Access"><span class="badge badge-access" data-perm="${Auth.escapeHtml(map.my_permission || "")}">${Auth.escapeHtml(Auth.accessLabel(map.my_permission))}</span></td>
       <td class="table-actions" data-label="Actions">
         <div class="action-btn-row">
           ${actionLink(`/maps/${map.id}/`, "open", "Open")}
@@ -165,13 +155,13 @@ document.getElementById("delete-confirm").addEventListener("click", async () => 
   try {
     const res = await Auth.apiFetch(`/api/maps/${id}/`, { method: "DELETE" });
     if (!res.ok && res.status !== 204) {
-      throw new Error(await Toast.fromResponse(res, "Could not delete map."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't delete map."));
     }
     Auth.closeModal("delete-modal");
     await loadMaps();
     Toast.success("Map deleted.");
   } catch (err) {
-    Toast.error(err.message || "Could not delete map.");
+    Toast.error(err.message || "Couldn't delete map.");
   } finally {
     btn.disabled = false;
   }
@@ -193,13 +183,13 @@ function renderShareList(map) {
           body: { user_id: userId },
         });
         if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Could not remove access."));
+          throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
         }
         await loadMaps();
         renderShareList(findMap(mapId));
         Toast.success("Access removed.");
       } catch (err) {
-        Toast.error(err.message || "Could not remove access.");
+        Toast.error(err.message || "Couldn't remove access.");
       }
     },
   });
@@ -215,7 +205,7 @@ function openShareModal(map) {
     subtitleEl: document.getElementById("share-map-sub"),
     subtitle: map.name
       ? `Sharing "${map.name}"`
-      : "Share with GeoTrak Layers users or create an external link",
+      : "Invite people or create a link",
   });
   renderShareList(map);
   ShareUi.loadShareLinks({
@@ -234,7 +224,7 @@ ShareUi.bindModal({
   shareLinksUrl: (id) => `/api/maps/${id}/share-links/`,
   revokeUrl: (id, linkId) => `/api/maps/${id}/share-links/${linkId}/`,
   shareSuccess: "Map shared.",
-  shareError: "Could not share map.",
+  shareError: "Couldn't share map.",
   onRevoke: (mapId, linkId) => openRevokeLinkModal(mapId, linkId),
   afterPeopleChange: async () => {
     const mapId = document.getElementById("share-map-id").value;
@@ -256,7 +246,7 @@ document.getElementById("create-map-form").addEventListener("submit", async (eve
   const name = document.getElementById("new-map-name").value.trim();
   const submitBtn = document.getElementById("create-map-submit");
   if (!name) {
-    Toast.error("Enter a map name.");
+    Toast.error("Give the map a name.");
     return;
   }
   submitBtn.disabled = true;
@@ -272,13 +262,13 @@ document.getElementById("create-map-form").addEventListener("submit", async (eve
       },
     });
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not create map."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't create map."));
     }
     const data = await res.json();
     Toast.flash("Map created.");
     window.location.href = `/maps/${data.id}/`;
   } catch (err) {
-    Toast.error(err.message || "Could not create map.");
+    Toast.error(err.message || "Couldn't create map.");
   } finally {
     submitBtn.disabled = false;
   }

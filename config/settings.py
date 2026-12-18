@@ -100,7 +100,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-# Entire GeoLayers product uses Saudi Arabia (Riyadh) time — no DST.
+# Entire GeoLayers product uses Saudi Arabia (Riyadh) time, with no DST.
 TIME_ZONE = "Asia/Riyadh"
 USE_I18N = True
 USE_TZ = True
@@ -116,7 +116,7 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
-# Never gzip already-compressed media — Range requests for <video> break intermittently.
+# Never gzip already-compressed media: Range requests for <video> break intermittently.
 WHITENOISE_SKIP_COMPRESS_EXTENSIONS = (
     "jpg", "jpeg", "png", "gif", "webp", "zip", "gz", "tgz", "bz2", "tbz",
     "xz", "br", "swf", "flv", "woff", "woff2",

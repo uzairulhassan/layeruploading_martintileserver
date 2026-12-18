@@ -1,4 +1,4 @@
-"""Unit tests for shapefile zip extract safety and LayerInfo → PostGIS cleanup."""
+"""Unit tests for shapefile zip extract safety and LayerInfo to PostGIS cleanup."""
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory

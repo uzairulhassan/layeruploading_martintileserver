@@ -55,7 +55,7 @@
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(Toast.fromApiBody(body, "Could not update password.", { status: response.status }));
+        throw new Error(Toast.fromApiBody(body, "Couldn't update password.", { status: response.status }));
       }
       form.reset();
       form.querySelectorAll(".password-field input").forEach((input) => {
@@ -69,10 +69,10 @@
       });
       newEl.dispatchEvent(new Event("input"));
       confirmEl.dispatchEvent(new Event("input"));
-      Toast.success("Password updated successfully.");
+      Toast.success("Password changed.");
       updateSaveState();
     } catch (err) {
-      Toast.error(err.message || "Could not update password.");
+      Toast.error(err.message || "Couldn't update password.");
       updateSaveState();
     }
   });

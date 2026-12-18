@@ -46,7 +46,7 @@ _ONETIME_ADVISORY_LOCK_KEY = 827_401_933
 
 
 class BaseRegisterView(generics.CreateAPIView):
-    """Shared create flow: validate → save. User must sign in afterwards."""
+    """Shared create flow: validate to save. User must sign in afterwards."""
 
     queryset = User.objects.all()
     permission_classes = [permissions.AllowAny]
@@ -58,7 +58,7 @@ class BaseRegisterView(generics.CreateAPIView):
         user = serializer.save()
         return Response(
             {
-                "detail": "Account created successfully. Please sign in.",
+                "detail": "Your account is ready. Sign in to continue.",
                 "user": UserSerializer(user).data,
             },
             status=status.HTTP_201_CREATED,
@@ -94,7 +94,7 @@ class OnetimeRegisterView(BaseRegisterView):
             if User.objects.exists():
                 return error_response(
                     request,
-                    message="Initial setup is already complete.",
+                    message="Setup is already done.",
                     code=ErrorCode.PERMISSION_DENIED,
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
@@ -113,7 +113,7 @@ class UsernameAvailabilityView(APIView):
             if not public_signup_allowed() and User.objects.exists():
                 return error_response(
                     request,
-                    message="Username checks are not available.",
+                    message="Can't check usernames right now.",
                     code=ErrorCode.PERMISSION_DENIED,
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
@@ -143,7 +143,7 @@ def _run_credential_gate(request, *, serializer):
     if identifier and is_login_locked(client_ip=client_ip, identifier=identifier):
         return None, error_response(
             request,
-            message="Too many failed sign-in attempts. Please try again later.",
+            message="Too many attempts. Try again in a few minutes.",
             code=ErrorCode.THROTTLED,
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         )
@@ -155,7 +155,7 @@ def _run_credential_gate(request, *, serializer):
             register_failed_login(client_ip=client_ip, identifier=identifier)
         return None, error_response(
             request,
-            message=stringify_detail(exc.detail) or "Invalid username/email or password.",
+            message=stringify_detail(exc.detail) or "That username or password doesn't look right.",
             code=ErrorCode.AUTHENTICATION_FAILED,
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
@@ -265,7 +265,7 @@ class ChangePasswordView(APIView):
         user = serializer.save()
         update_session_auth_hash(request, user)
         blacklist_user_refresh_tokens(user)
-        return Response({"detail": "Password updated successfully."})
+        return Response({"detail": "Password changed."})
 
 
 class UserViewSet(viewsets.ReadOnlyModelViewSet):

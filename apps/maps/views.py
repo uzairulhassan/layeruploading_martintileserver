@@ -46,7 +46,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if not layers:
             return error_response(
                 self.request,
-                message="You do not have access to this group.",
+                message="You don't have access to this group.",
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
@@ -67,7 +67,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
                 },
             )
             map_layers.append(map_layer)
-        # After a mixed KML group, normalize the whole map stack (zones→routes→POIs).
+        # After a mixed KML group, normalize the whole map stack (zonestoroutestoPOIs).
         apply_recommended_stack_order(map_project)
         map_layers = list(map_project.map_layers.filter(id__in=[ml.id for ml in map_layers]).select_related("layer"))
         return Response(MapLayerSerializer(map_layers, many=True).data, status=status.HTTP_201_CREATED)
@@ -89,7 +89,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if not self._accessible_layers(request.user).filter(id=layer.id).exists():
             return error_response(
                 request,
-                message="You do not have access to this layer.",
+                message="You don't have access to this layer.",
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
@@ -143,7 +143,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="apply-recommended-order")
     def apply_recommended_order(self, request, pk=None):
-        """Stack zones → routes/roads → POIs so upper layers stay clickable."""
+        """Stack zones to routes/roads to POIs so upper layers stay clickable."""
         map_project = self.get_object()
         apply_recommended_stack_order(map_project)
         qs = map_project.map_layers.select_related("layer")
@@ -167,7 +167,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if shared_with.id == map_project.owner_id:
             return error_response(
                 request,
-                message="Cannot share a map with its owner.",
+                message="You can't share a map with its owner.",
                 code=ErrorCode.BAD_REQUEST,
             )
 
@@ -187,7 +187,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if map_project.owner_id != request.user.id:
             return error_response(
                 request,
-                message="Only the owner can modify sharing.",
+                message="Only the owner can change sharing.",
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
@@ -197,7 +197,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if not deleted:
             return error_response(
                 request,
-                message="Share not found.",
+                message="That share doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )
@@ -210,7 +210,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if map_project.owner_id != request.user.id:
             return error_response(
                 request,
-                message="Only the owner can manage external share links.",
+                message="Only the owner can manage links.",
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
@@ -235,7 +235,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if map_project.owner_id != request.user.id:
             return error_response(
                 request,
-                message="Only the owner can manage external share links.",
+                message="Only the owner can manage links.",
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
@@ -244,7 +244,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
         if not deleted:
             return error_response(
                 request,
-                message="Share link not found.",
+                message="That link doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )

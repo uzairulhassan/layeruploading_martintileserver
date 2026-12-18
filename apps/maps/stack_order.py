@@ -1,7 +1,7 @@
 """Recommended map layer stacking: zones under routes under POIs.
 
 Lower ``order`` draws first (underneath). Higher ``order`` draws on top and
-wins feature click hit-testing — so points should sit above lines/polygons.
+wins feature click hit-testing, so points should sit above lines/polygons.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def geometry_stack_rank(geometry_type: str | None) -> int:
         LayerInfo.GeometryType.MULTIPOINT,
     ):
         return 2
-    # Mixed / unknown Geometry → treat like routes (middle).
+    # Mixed / unknown Geometry to treat like routes (middle).
     return 1
 
 

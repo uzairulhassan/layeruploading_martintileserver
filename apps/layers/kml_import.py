@@ -72,17 +72,17 @@ def _sqlite_literal(value: str) -> str:
 
 def _check_kmz(path: Path):
     if not zipfile.is_zipfile(path):
-        raise LayerImportError("This .kmz file is not a valid KMZ (zip) archive.")
+        raise LayerImportError("This KMZ file seems to be damaged.")
     with zipfile.ZipFile(path) as zf:
         if not any(name.lower().endswith(".kml") for name in zf.namelist()):
-            raise LayerImportError("This .kmz archive does not contain a .kml document.")
+            raise LayerImportError("This KMZ file has no KML inside it.")
 
 
 def _kml_layer_names(path: Path) -> list[str]:
     try:
         source = DataSource(str(path))
     except GDALException as exc:
-        raise LayerImportError("Could not read this KML/KMZ file. Is it valid KML?") from exc
+        raise LayerImportError("Couldn't read this KML/KMZ file. Check that it's valid KML.") from exc
     return [layer.name for layer in source]
 
 
@@ -193,7 +193,7 @@ def _apply_kml_colors(cursor, *, schema, table, family) -> tuple[str | None, boo
 
 
 def _drop_empty_columns(cursor, *, schema, table):
-    """KML exposes many optional fields (timestamp, begin, end, …); drop the all-null ones."""
+    """KML exposes many optional fields (timestamp, begin, end, ...); drop the all-null ones."""
     columns = [c for c in _table_columns(cursor, schema, table) if c not in ("id", "geom")]
     if not columns:
         return
@@ -208,7 +208,7 @@ def _drop_empty_columns(cursor, *, schema, table):
 
 
 def _layer_name(group_name: str, suffix: str) -> str:
-    tail = f" – {suffix}"
+    tail = f" ({suffix})"
     max_len = LayerInfo._meta.get_field("name").max_length
     return group_name[: max_len - len(tail)] + tail
 
@@ -234,7 +234,7 @@ def import_kml(*, owner, name: str, description: str, uploaded_file) -> LayerGro
 
         layer_names = _kml_layer_names(path)
         if not layer_names:
-            raise LayerImportError("No folders or placemarks found in this file.")
+            raise LayerImportError("This file has no folders or placemarks.")
 
         try:
             _load_staging(path, layer_names, schema, staging)
@@ -256,10 +256,10 @@ def _build_group(*, owner, name, description, filename, source_format, schema, s
         with connection.cursor() as cursor:
             staged_columns = _table_columns(cursor, schema, staging)
             if not staged_columns:
-                raise LayerImportError("No points, lines or polygons found in this file.")
+                raise LayerImportError("This file has no points, lines or polygons.")
             counts = _family_counts(cursor, schema, staging)
             if not any(counts.values()):
-                raise LayerImportError("No points, lines or polygons found in this file.")
+                raise LayerImportError("This file has no points, lines or polygons.")
             attributes = [
                 c for c in staged_columns
                 if c not in _INTERNAL_COLUMNS and c not in _DROPPED_COLUMNS

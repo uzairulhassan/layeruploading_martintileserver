@@ -68,7 +68,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
     def validate_username(self, value):
         username = value.strip()
         if not username:
-            raise serializers.ValidationError("Username is required.")
+            raise serializers.ValidationError("Enter a username.")
         UnicodeUsernameValidator()(username)
         user = self.instance
         if user and username.lower() == user.username.lower():
@@ -114,7 +114,7 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate_current_password(self, value):
         user = self.context["request"].user
         if not user.check_password(value):
-            raise serializers.ValidationError("Current password is incorrect.")
+            raise serializers.ValidationError("Your current password isn't right.")
         return value
 
     def validate(self, attrs):
@@ -143,7 +143,7 @@ class AvatarUploadSerializer(serializers.Serializer):
 
 
 class UserSummarySerializer(serializers.ModelSerializer):
-    """Share-picker payload — no email (directory privacy)."""
+    """Share-picker payload with no email (directory privacy)."""
 
     display_name = serializers.SerializerMethodField()
     avatar_url = serializers.CharField(read_only=True, allow_null=True)
@@ -170,7 +170,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate_username(self, value):
         username = value.strip()
         if not username:
-            raise serializers.ValidationError("Username is required.")
+            raise serializers.ValidationError("Enter a username.")
         UnicodeUsernameValidator()(username)
         if User.objects.filter(username__iexact=username).exists():
             raise serializers.ValidationError(IDENTITY_CONFLICT_MESSAGE)
@@ -205,7 +205,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class OnetimeRegisterSerializer(RegisterSerializer):
-    """Bootstrap registration for the first account — assigned the ``Admin`` role."""
+    """Bootstrap registration for the first account, which gets the ``Admin`` role."""
 
     def prepare_user(self, user):
         user.is_staff = True
@@ -221,7 +221,7 @@ class UsernameAvailabilitySerializer(serializers.Serializer):
     def validate_username(self, value):
         username = value.strip()
         if not username:
-            raise serializers.ValidationError("Username is required.")
+            raise serializers.ValidationError("Enter a username.")
         UnicodeUsernameValidator()(username)
         return username
 
@@ -252,7 +252,7 @@ class SessionLoginSerializer(serializers.Serializer):
             password=password,
         )
         if user is None or not user.is_active:
-            raise AuthenticationFailed("Invalid username/email or password.")
+            raise AuthenticationFailed("That username or password doesn't look right.")
         self.user = user
         return attrs
 

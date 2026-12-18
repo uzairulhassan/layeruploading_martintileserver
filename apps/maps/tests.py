@@ -231,7 +231,7 @@ class MapLayerStyleLayersApiTests(TestCase):
         self.assertEqual(line["paint"]["line-opacity"], 0.5)
         self.assertEqual(line["paint"]["line-width"][0], "interpolate")
         self.assertEqual(map_layer["required_icons"], [])
-        # No categorical style → no legend block.
+        # No categorical style to no legend block.
         self.assertIsNone(map_layer["legend"])
 
     def test_map_payload_includes_server_built_legend(self):
@@ -250,7 +250,7 @@ class MapLayerStyleLayersApiTests(TestCase):
 
 
 class MapStackOrderTests(TestCase):
-    """Zones under routes under POIs — recommended stack for clickability."""
+    """Zones under routes under POIs: the recommended stack for clickability."""
 
     def setUp(self):
         self.owner = get_user_model().objects.create_user("stack", "stack@example.com", "pw-12345!")

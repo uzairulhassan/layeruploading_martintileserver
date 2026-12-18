@@ -68,7 +68,7 @@ class LayerShareLinkAdmin(admin.ModelAdmin):
 
     @admin.display(description="Token")
     def token_preview(self, obj):
-        return f"{obj.token[:10]}…"
+        return f"{obj.token[:10]}..."
 
     @admin.display(description="Expired", boolean=True)
     def is_expired_display(self, obj):

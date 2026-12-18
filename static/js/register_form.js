@@ -7,7 +7,7 @@
   if (!form) return;
 
   const endpoint = form.dataset.endpoint;
-  const failMessage = form.dataset.failMessage || "Registration failed.";
+  const failMessage = form.dataset.failMessage || "Couldn't create your account.";
   const submitBtn = document.getElementById("register-submit");
   const usernameInput = document.getElementById("username");
   const statusEl = document.getElementById("username-status");
@@ -42,15 +42,15 @@
     const passwordConfirm = confirmInput.value;
 
     if (!usernameCheck.isAvailable()) {
-      Toast.error("Please choose an available username.");
+      Toast.error("Pick a username that isn't taken.");
       return;
     }
     if (!passwordCheck.isValid()) {
-      Toast.error("Password does not meet the requirements.");
+      Toast.error("The new password doesn't meet the rules above.");
       return;
     }
     if (!passwordCheck.matchesConfirm()) {
-      Toast.error("Passwords do not match.");
+      Toast.error("Passwords don't match.");
       return;
     }
 
@@ -62,7 +62,7 @@
         password,
         password_confirm: passwordConfirm,
       });
-      Toast.flash("Account created. Please sign in.");
+      Toast.flash("Your account is ready. Sign in to continue.");
       window.location.href = "/login/";
     } catch (err) {
       Toast.error(err.message || failMessage);

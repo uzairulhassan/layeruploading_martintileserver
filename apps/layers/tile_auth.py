@@ -47,7 +47,7 @@ LAYER_TABLE_RE = re.compile(r"^layer_[0-9a-f]{32}$")
 # Share-link refusal codes -> HTTP status the client sees (Nginx maps the same codes).
 SHARE_DENY_STATUS = {"not_found": 404, "blocked": 403, "expired": 410}
 SHARE_DENY_MESSAGE = {
-    "not_found": "Share link not found.",
+    "not_found": "That link doesn't exist.",
     "blocked": "This share link has been blocked.",
     "expired": "This share link has expired.",
 }
@@ -97,7 +97,7 @@ def user_can_view_layer(user, layer: LayerInfo) -> bool:
         return True
     if LayerShare.objects.filter(layer=layer, shared_with=user).exists():
         return True
-    # Late import avoids circular import with maps.share_auth → models.
+    # Late import avoids circular import with maps.share_auth to models.
     from apps.maps.models import MapLayer
 
     return MapLayer.objects.filter(layer=layer, map__shares__shared_with=user).exists()

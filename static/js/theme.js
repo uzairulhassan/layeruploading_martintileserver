@@ -1,139 +1,119 @@
 /**
- * GeoLayers theme system — single catalog for FOUC, persistence, and picker UI.
- * Load in <head> before main.css so data-theme / data-chrome apply before paint.
+ * GeoLayers themes. Each theme is a full palette (canvas, sidebar, surfaces and accent).
+ * Loaded in <head> before main.css so data-theme / data-mode apply before paint.
+ * "system" follows the device: Indigo by day, Midnight by night.
  */
 (function (global) {
   const STORAGE_KEY = "geolayers_theme";
-  const DEFAULT_THEME = "classic";
+  const SYSTEM = "system";
+  const DEFAULT_CHOICE = "indigo";
+  const LIGHT_FALLBACK = "indigo";
+  const DARK_FALLBACK = "midnight";
 
-  /** @type {ReadonlyArray<{id:string,label:string,hint:string,swatch:[string,string],chrome:"light"|"dark"}>} */
   const THEMES = Object.freeze([
-    {
-      id: "classic",
-      label: "Classic",
-      hint: "Blue on soft white",
-      swatch: ["#1d6ef5", "#f7f9fc"],
-      chrome: "light",
-    },
-    {
-      id: "mono",
-      label: "Mono",
-      hint: "Black & white",
-      swatch: ["#141414", "#f6f6f6"],
-      chrome: "light",
-    },
-    {
-      id: "midnight",
-      label: "Midnight",
-      hint: "Dark professional",
-      swatch: ["#0d1118", "#3b82f6"],
-      chrome: "dark",
-    },
-    {
-      id: "graphite",
-      label: "Graphite",
-      hint: "Cool charcoal light",
-      swatch: ["#242a34", "#eceff3"],
-      chrome: "light",
-    },
+    { id: "indigo", label: "Indigo", mode: "light", preview: { bg: "#f4f5fb", side: "#161b3d", accent: "#4f46e5", card: "#ffffff" } },
+    { id: "emerald", label: "Emerald", mode: "light", preview: { bg: "#f2f7f4", side: "#0e2a22", accent: "#0f8a63", card: "#ffffff" } },
+    { id: "sunset", label: "Sunset", mode: "light", preview: { bg: "#faf6f1", side: "#2b1710", accent: "#d9541e", card: "#ffffff" } },
+    { id: "midnight", label: "Midnight", mode: "dark", preview: { bg: "#0b1120", side: "#121b31", accent: "#6d8bff", card: "#111a2e" } },
+    { id: "carbon", label: "Carbon", mode: "dark", preview: { bg: "#0e1012", side: "#171a1e", accent: "#2dd4bf", card: "#15181b" } },
   ]);
 
-  const THEME_BY_ID = Object.freeze(
-    Object.fromEntries(THEMES.map((theme) => [theme.id, theme]))
-  );
+  const BY_ID = Object.freeze(Object.fromEntries(THEMES.map((t) => [t.id, t])));
 
-  let animTimer = null;
+  const darkQuery = global.matchMedia ? global.matchMedia("(prefers-color-scheme: dark)") : null;
+  const reducedMotion = global.matchMedia ? global.matchMedia("(prefers-reduced-motion: reduce)") : null;
   let documentBound = false;
 
-  function isValid(id) {
-    return Boolean(id && THEME_BY_ID[id]);
-  }
-
-  function resolveTheme(id) {
-    return isValid(id) ? id : DEFAULT_THEME;
+  function normalize(raw) {
+    return raw === SYSTEM || BY_ID[raw] ? raw : null;
   }
 
   function readStored() {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (isValid(stored)) return stored;
+      return normalize(localStorage.getItem(STORAGE_KEY));
     } catch (err) {
-      /* private mode / blocked storage */
+      return null; /* storage blocked */
     }
-    return null;
   }
 
-  function getTheme() {
-    return resolveTheme(
-      readStored() || document.documentElement.getAttribute("data-theme")
-    );
+  let choice = readStored() || DEFAULT_CHOICE;
+
+  function resolve(value) {
+    if (value === SYSTEM) return darkQuery && darkQuery.matches ? DARK_FALLBACK : LIGHT_FALLBACK;
+    return BY_ID[value] ? value : LIGHT_FALLBACK;
   }
 
-  function applyToDocument(themeId, { animate = false } = {}) {
-    const theme = resolveTheme(themeId);
-    const meta = THEME_BY_ID[theme];
-    const root = document.documentElement;
-
-    if (animate) {
-      root.classList.add("theme-animating");
-      clearTimeout(animTimer);
-      animTimer = setTimeout(() => root.classList.remove("theme-animating"), 320);
-    }
-
-    root.setAttribute("data-theme", theme);
-    root.setAttribute("data-chrome", meta.chrome);
-
-    document.querySelectorAll("[data-theme-option]").forEach((btn) => {
-      const active = btn.getAttribute("data-theme-option") === theme;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-checked", active ? "true" : "false");
-    });
-
-    return theme;
-  }
-
-  function persist(themeId) {
+  function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, themeId);
+      localStorage.setItem(STORAGE_KEY, choice);
     } catch (err) {
       /* ignore */
     }
   }
 
-  function setTheme(id, { animate = true, persist: shouldPersist = true } = {}) {
-    const theme = applyToDocument(id, { animate });
-    if (shouldPersist) persist(theme);
-    return theme;
+  function syncOptions() {
+    document.querySelectorAll("[data-theme-option]").forEach((btn) => {
+      const active = btn.getAttribute("data-theme-option") === choice;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
   }
 
-  function renderOptions(container) {
-    const current = getTheme();
-    container.innerHTML = THEMES.map((theme) => {
-      const active = theme.id === current;
-      return `
-        <button
-          type="button"
-          class="theme-option${active ? " is-active" : ""}"
-          role="menuitemradio"
-          data-theme-option="${theme.id}"
-          aria-checked="${active ? "true" : "false"}"
-        >
-          <span class="theme-swatch" aria-hidden="true">
-            <span style="background:${theme.swatch[0]}"></span>
-            <span style="background:${theme.swatch[1]}"></span>
-          </span>
-          <span class="theme-option-copy">
-            <span class="theme-option-label">${theme.label}</span>
-            <span class="theme-option-hint">${theme.hint}</span>
-          </span>
-        </button>
-      `;
-    }).join("");
+  function apply() {
+    const theme = BY_ID[resolve(choice)];
+    const root = document.documentElement;
+    root.setAttribute("data-theme", theme.id);
+    root.setAttribute("data-mode", theme.mode);
+    root.style.colorScheme = theme.mode;
+    syncOptions();
   }
 
-  function closeAllPickers(exceptRoot) {
+  function transition(swap) {
+    if (typeof document.startViewTransition === "function" && !(reducedMotion && reducedMotion.matches)) {
+      document.startViewTransition(swap);
+    } else {
+      swap();
+    }
+  }
+
+  function setTheme(next) {
+    const value = normalize(next) || DEFAULT_CHOICE;
+    if (value === choice) return;
+    choice = value;
+    persist();
+    transition(apply);
+  }
+
+  function preview(p) {
+    return `<span class="theme-preview" aria-hidden="true" style="--p-bg:${p.bg};--p-side:${p.side};--p-accent:${p.accent};--p-card:${p.card}">
+      <span class="theme-preview-side"></span>
+      <span class="theme-preview-main"><span class="theme-preview-card"></span><span class="theme-preview-pill"></span></span>
+    </span>`;
+  }
+
+  function option(id, label, previewHtml) {
+    return `<button type="button" class="theme-option" role="menuitemradio" data-theme-option="${id}" aria-checked="false">
+      ${previewHtml}<span class="theme-option-label">${label}</span>
+    </button>`;
+  }
+
+  function markup() {
+    const light = BY_ID[LIGHT_FALLBACK].preview;
+    const dark = BY_ID[DARK_FALLBACK].preview;
+    const systemPreview = `<span class="theme-preview is-split" aria-hidden="true">
+      <span style="--p-bg:${light.bg};--p-side:${light.side};--p-accent:${light.accent};--p-card:${light.card}"></span>
+      <span style="--p-bg:${dark.bg};--p-side:${dark.side};--p-accent:${dark.accent};--p-card:${dark.card}"></span>
+    </span>`;
+    return `<p class="theme-menu-title">Theme</p>
+      <div class="theme-grid">
+        ${THEMES.map((t) => option(t.id, t.label, preview(t.preview))).join("")}
+        ${option(SYSTEM, "Auto", systemPreview)}
+      </div>`;
+  }
+
+  function closeAll(except) {
     document.querySelectorAll("[data-theme-picker]").forEach((rootEl) => {
-      if (exceptRoot && rootEl === exceptRoot) return;
+      if (except && rootEl === except) return;
       const btn = rootEl.querySelector("[data-theme-trigger]");
       const menu = rootEl.querySelector("[data-theme-menu]");
       if (!btn || !menu) return;
@@ -147,62 +127,46 @@
     const menu = rootEl.querySelector("[data-theme-menu]");
     const list = rootEl.querySelector("[data-theme-list]");
     if (!btn || !menu || !list || rootEl.dataset.themeBound === "1") return;
-
     rootEl.dataset.themeBound = "1";
-    renderOptions(list);
-
-    function setOpen(open) {
-      if (open) closeAllPickers(rootEl);
-      menu.classList.toggle("hidden", !open);
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    }
+    list.innerHTML = markup();
+    syncOptions();
 
     btn.addEventListener("click", (event) => {
       event.stopPropagation();
-      setOpen(menu.classList.contains("hidden"));
+      const open = menu.classList.contains("hidden");
+      if (open) closeAll(rootEl);
+      menu.classList.toggle("hidden", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
     });
 
     list.addEventListener("click", (event) => {
-      const option = event.target.closest("[data-theme-option]");
-      if (!option) return;
-      setTheme(option.getAttribute("data-theme-option"));
-      setOpen(false);
+      const opt = event.target.closest("[data-theme-option]");
+      if (opt) setTheme(opt.getAttribute("data-theme-option"));
     });
   }
 
   function bindDocumentOnce() {
     if (documentBound) return;
     documentBound = true;
-
     document.addEventListener("click", (event) => {
-      if (event.target.closest("[data-theme-picker]")) return;
-      closeAllPickers();
+      if (!event.target.closest("[data-theme-picker]")) closeAll();
     });
-
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeAllPickers();
+      if (event.key === "Escape") closeAll();
     });
+    if (darkQuery && darkQuery.addEventListener) {
+      darkQuery.addEventListener("change", () => {
+        if (choice === SYSTEM) transition(apply);
+      });
+    }
   }
 
   function init() {
-    persist(applyToDocument(getTheme(), { animate: false }));
     document.querySelectorAll("[data-theme-picker]").forEach(bindPicker);
     bindDocumentOnce();
   }
 
-  // Apply stored theme immediately (before CSS paint).
-  applyToDocument(getTheme(), { animate: false });
-
-  const Theme = Object.freeze({
-    THEMES,
-    STORAGE_KEY,
-    DEFAULT_THEME,
-    getTheme,
-    setTheme,
-    init,
-  });
-
-  global.Theme = Theme;
+  apply();
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

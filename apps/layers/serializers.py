@@ -145,7 +145,7 @@ class LayerShareLinkSerializer(ShareLinkSerializer):
         return f"{self._share_base(obj)}/{{z}}/{{x}}/{{y}}.pbf"
 
 
-# Child layers listed polygons → lines → points, the order they stack on a map.
+# Child layers listed polygons to lines to points, the order they stack on a map.
 _GROUP_LAYER_ORDER = {
     LayerInfo.GeometryType.POLYGON: 0,
     LayerInfo.GeometryType.MULTIPOLYGON: 0,
@@ -214,7 +214,7 @@ class LayerUploadSerializer(serializers.Serializer):
     def validate_name(self, value):
         name = (value or "").strip()
         if not name:
-            raise serializers.ValidationError("Layer name is required.")
+            raise serializers.ValidationError("Give the layer a name.")
         return name
 
     def validate_description(self, value):

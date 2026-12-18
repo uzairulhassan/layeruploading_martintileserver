@@ -1,12 +1,11 @@
 {% extends "registration/base_auth.html" %}
 {% load static %}
-{% block title %}Sign Up · GeoTrak Layers{% endblock %}
+{% block title %}Create your GeoTrak Layers account{% endblock %}
 {% block auth_panel %}
-<p class="auth-kicker">New account</p>
-<h1>Create account</h1>
+<h1>Create your account</h1>
 
 {% if ALLOW_PUBLIC_SIGNUP %}
-<p class="auth-lede">Register to upload layers and build maps.</p>
+<p class="auth-lede">Upload your data and start making maps.</p>
 
 <form
   id="register-form"
@@ -32,7 +31,7 @@
   Already have an account? <a href="{% url 'core:login' %}">Sign in</a>
 </p>
 {% else %}
-<p class="auth-lede">Public registration is managed by GeoLayers.</p>
+<p class="auth-lede">Ask your administrator for an account.</p>
 <p class="auth-banner" role="status">{{ PUBLIC_SIGNUP_CLOSED_MESSAGE }}</p>
 <p class="auth-footer">
   Already have an account? <a href="{% url 'core:login' %}">Sign in</a>

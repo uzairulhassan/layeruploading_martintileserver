@@ -35,12 +35,12 @@ _GEOMETRY_TYPE_MAP = {
     "MULTIPOLYGON": LayerInfo.GeometryType.MULTIPOLYGON,
 }
 
-# Safe client copy when GDAL/ogr2ogr fails — never include stderr or install paths.
+# Safe client copy when GDAL/ogr2ogr fails. Never include stderr or install paths.
 LAYER_IMPORT_FAILED_MESSAGE = (
     "We could not import this file. Check the format and try again."
 )
 LAYER_IMPORT_TOOLS_UNAVAILABLE_MESSAGE = (
-    "Map import tools are not available right now. Please try again later or contact support."
+    "Map import tools aren't available right now. Try again later."
 )
 
 
@@ -66,12 +66,12 @@ def _safe_zip_member_name(name: str) -> str:
     """Return a flat basename for a zip entry, or raise if the path looks hostile."""
     normalized = name.replace("\\", "/")
     if not normalized or normalized.endswith("/"):
-        raise LayerImportError("Unsafe path found inside archive.")
+        raise LayerImportError("This ZIP file contains an unsafe file path, so it can't be used.")
     if normalized.startswith("/") or normalized.startswith("../") or "/../" in f"/{normalized}/":
-        raise LayerImportError("Unsafe path found inside archive.")
+        raise LayerImportError("This ZIP file contains an unsafe file path, so it can't be used.")
     basename = Path(normalized).name
     if not basename or basename in {".", ".."}:
-        raise LayerImportError("Unsafe path found inside archive.")
+        raise LayerImportError("This ZIP file contains an unsafe file path, so it can't be used.")
     return basename
 
 
@@ -88,16 +88,16 @@ def _extract_shapefile(zip_path: Path, dest_dir: Path) -> Path:
 
     shp_files = list(dest_dir.glob("*.shp"))
     if not shp_files:
-        raise LayerImportError("Archive does not contain a .shp file.")
+        raise LayerImportError("The ZIP file has no .shp file in it.")
     if len(shp_files) > 1:
-        raise LayerImportError("Archive must contain exactly one shapefile.")
+        raise LayerImportError("The ZIP file should contain exactly one shapefile.")
 
     shp_path = shp_files[0]
     stem = shp_path.stem
     present = {p.suffix.lower() for p in dest_dir.glob(f"{stem}.*")}
     missing = REQUIRED_SHAPEFILE_EXTENSIONS - present
     if missing:
-        raise LayerImportError(f"Shapefile is missing required files: {', '.join(sorted(missing))}")
+        raise LayerImportError(f"The shapefile is missing: {', '.join(sorted(missing))}")
     return shp_path
 
 
@@ -155,7 +155,7 @@ def _run_ogr2ogr(shp_path: Path, schema_name: str, table_name: str):
 def run_ogr2ogr(cmd: list[str]):
     """Run one ogr2ogr command; failures become a safe ``LayerImportError``.
 
-    Full ogr2ogr stderr/stdout and install paths are logged server-side only —
+    Full ogr2ogr stderr/stdout and install paths are logged server-side only and
     never returned to API clients.
     """
     try:

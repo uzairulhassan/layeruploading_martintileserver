@@ -29,7 +29,7 @@ def _archive_basenames(uploaded_file) -> list[str]:
                 if not info.is_dir()
             ]
     except zipfile.BadZipFile as exc:
-        raise serializers.ValidationError("This file is not a valid ZIP archive.") from exc
+        raise serializers.ValidationError("This doesn't look like a ZIP file.") from exc
 
 
 def validate_layer_upload_file(uploaded_file):
@@ -47,23 +47,23 @@ def validate_layer_upload_file(uploaded_file):
     size = getattr(uploaded_file, "size", None)
     max_bytes = settings.MAX_SHAPEFILE_UPLOAD_SIZE
     if size is not None and size <= 0:
-        raise serializers.ValidationError("The selected file is empty.")
+        raise serializers.ValidationError("This file is empty.")
     if size is not None and size > max_bytes:
         max_mb = max_bytes // (1024 * 1024)
-        raise serializers.ValidationError(f"File exceeds the {max_mb}MB upload limit.")
+        raise serializers.ValidationError(f"This file is larger than the {max_mb} MB limit.")
 
     head = uploaded_file.read(8)
     uploaded_file.seek(0)
     if not head:
-        raise serializers.ValidationError("The selected file is empty.")
+        raise serializers.ValidationError("This file is empty.")
 
     if ext in {".zip", ".kmz"}:
         if not head.startswith(_ZIP_HEADERS):
             kind = "ZIP shapefile package" if ext == ".zip" else "KMZ archive"
-            raise serializers.ValidationError(f"This does not look like a valid {kind}.")
+            raise serializers.ValidationError(f"This doesn't look like a valid {kind}.")
         names = _archive_basenames(uploaded_file)
         if not names:
-            raise serializers.ValidationError("This archive is empty.")
+            raise serializers.ValidationError("This ZIP file is empty.")
         if ext == ".zip":
             present = {f".{name.rsplit('.', 1)[-1]}" for name in names if "." in name}
             if any(sfx not in present for sfx in _REQUIRED_SHAPE_SIDECARS):
@@ -89,6 +89,6 @@ def validate_layer_upload_file(uploaded_file):
             )
         lowered = text[:4096].lower()
         if not text.startswith(b"<") or (b"kml" not in lowered and b"<?xml" not in lowered):
-            raise serializers.ValidationError("This does not look like a valid KML file.")
+            raise serializers.ValidationError("This doesn't look like a KML file.")
 
     return uploaded_file

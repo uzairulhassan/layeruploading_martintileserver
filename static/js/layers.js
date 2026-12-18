@@ -4,42 +4,32 @@ const LAYER_ICONS = {
   pin: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5c-3.6 0-6.5 2.9-6.5 6.5 0 4.6 5.2 11.1 6.1 12.2a.5.5 0 0 0 .8 0c.9-1.1 6.1-7.6 6.1-12.2 0-3.6-2.9-6.5-6.5-6.5Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5 9 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4.5v13M15 6.5v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   fill: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 9.5 12 4.5l7.5 5v9.5L12 21.5 4.5 19V9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-  points: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="7" cy="12" r="2.2" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="7.5" r="2.2" stroke="currentColor" stroke-width="1.7"/><circle cx="16.5" cy="16.5" r="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M9 11.2 15 8.4M9 13l5.4 2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-  line: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16.5 9.5 8.5 14 14l6-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   layers: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4.5 3.5 9 12 13.5 20.5 9 12 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3.5 13 12 17.5 20.5 13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  user: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="9" r="3.2" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 19c1.4-3 3.7-4.5 6.5-4.5s5.1 1.5 6.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  style: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h16"/><path d="M8 16l9.2-9.2a1.8 1.8 0 0 0-2.5-2.5L5.5 13.5 4 20l6.5-1.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  style: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M8 16l9.2-9.2a1.8 1.8 0 0 0-2.5-2.5L5.5 13.5 4 20l6.5-1.5z"/></svg>',
   share: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="12" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="19" r="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M8.4 13.2l7.2 4.1M15.6 6.7l-7.2 4.1" stroke="currentColor" stroke-width="1.7"/></svg>',
-  rename: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19h14"/><path d="M7.5 15.5 16 7l2.5 2.5-8.5 8.5H7.5v-2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M8 7l1 12h6l1-12" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  rename: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M7.5 15.5 16 7l2.5 2.5-8.5 8.5H7.5v-2.5Z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M8 7l1 12h6l1-12"/></svg>',
 };
 
 function geometryTone(geometryType) {
   const g = String(geometryType || "").toLowerCase();
-  if (g.includes("point")) return { tone: "blue", icon: "pin", geomIcon: "points" };
-  if (g.includes("line")) return { tone: "green", icon: "map", geomIcon: "line" };
-  if (g.includes("polygon")) return { tone: "purple", icon: "fill", geomIcon: "fill" };
-  return { tone: "blue", icon: "layers", geomIcon: "layers" };
-}
-
-function permissionLabel(permission) {
-  if (permission === "owner") return "Owner";
-  if (permission === "edit") return "Can edit";
-  if (permission === "view") return "View only";
-  return String(permission || "").replace(/_/g, " ");
+  if (g.includes("point")) return { tone: "blue", icon: "pin" };
+  if (g.includes("line")) return { tone: "green", icon: "map" };
+  if (g.includes("polygon")) return { tone: "purple", icon: "fill" };
+  return { tone: "blue", icon: "layers" };
 }
 
 async function loadLayers() {
   try {
     const res = await Auth.apiFetch("/api/layers/?page_size=500");
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not load layers."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't load layers."));
     }
     const data = await res.json();
     CURRENT_LAYERS = data.results || data;
     renderLayers();
   } catch (err) {
-    Toast.error(err.message || "Could not load layers.");
+    Toast.error(err.message || "Couldn't load layers.");
   }
 }
 
@@ -54,12 +44,14 @@ function groupBadge(layer) {
 function renderLayers() {
   const tbody = document.getElementById("layers-tbody");
   if (!CURRENT_LAYERS.length) {
-    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><strong>No layers yet</strong>Upload a shapefile (.zip) or KML/KMZ to get started.</div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><strong>No layers yet</strong>Upload a zipped shapefile, KML or KMZ file to get started.</div></td></tr>`;
     return;
   }
   tbody.innerHTML = CURRENT_LAYERS.map((layer) => {
     const meta = geometryTone(layer.geometry_type);
-    const owner = layer.owner_detail ? (layer.owner_detail.display_name || layer.owner_detail.username) : "";
+    const owner = layer.my_permission === "owner"
+      ? "You"
+      : (layer.owner_detail ? (layer.owner_detail.display_name || layer.owner_detail.username) : "");
     return `
     <tr>
       <td data-label="Name">
@@ -69,35 +61,20 @@ function renderLayers() {
           ${groupBadge(layer)}
         </div>
       </td>
-      <td data-label="Geometry">
-        <div class="cell-meta">
-          <span class="cell-meta-icon" aria-hidden="true">${LAYER_ICONS[meta.geomIcon]}</span>
-          <span>${Auth.escapeHtml(layer.geometry_type || "—")}</span>
-        </div>
-      </td>
-      <td data-label="Features">
-        <div class="cell-meta">
-          <span class="cell-meta-icon" aria-hidden="true">${LAYER_ICONS.layers}</span>
-          <span>${Number(layer.feature_count || 0).toLocaleString()}</span>
-        </div>
-      </td>
-      <td data-label="Owner">
-        <div class="cell-meta">
-          <span class="cell-meta-icon" aria-hidden="true">${LAYER_ICONS.user}</span>
-          <span>${Auth.escapeHtml(owner)}</span>
-        </div>
-      </td>
-      <td data-label="Access"><span class="badge badge-access">${Auth.escapeHtml(permissionLabel(layer.my_permission))}</span></td>
+      <td data-label="Type">${Auth.geometryLabel(layer.geometry_type)}</td>
+      <td data-label="Features"><span class="cell-count">${Number(layer.feature_count || 0).toLocaleString()}</span></td>
+      <td data-label="Owner">${Auth.escapeHtml(owner)}</td>
+      <td data-label="Access"><span class="badge badge-access" data-perm="${Auth.escapeHtml(layer.my_permission || "")}">${Auth.escapeHtml(Auth.accessLabel(layer.my_permission))}</span></td>
       <td class="table-actions" data-label="Actions">
         <div class="action-btn-row">
-          <button type="button" class="action-btn" data-action="style" data-id="${layer.id}" title="Style">
+          <button type="button" class="action-btn is-accent" data-action="style" data-id="${layer.id}" title="Style">
             ${LAYER_ICONS.style}<span>Style</span>
           </button>
           ${layer.my_permission === "owner" ? `
-            <button type="button" class="action-btn" data-action="share" data-id="${layer.id}" title="Share">
+            <button type="button" class="action-btn is-accent" data-action="share" data-id="${layer.id}" title="Share">
               ${LAYER_ICONS.share}<span>Share</span>
             </button>
-            <button type="button" class="action-btn" data-action="rename" data-id="${layer.id}" title="Rename">
+            <button type="button" class="action-btn is-accent" data-action="rename" data-id="${layer.id}" title="Rename">
               ${LAYER_ICONS.rename}<span>Rename</span>
             </button>
             <button type="button" class="action-btn is-danger" data-action="delete" data-id="${layer.id}" title="Delete">
@@ -129,7 +106,7 @@ function handleRowAction(action, id) {
 
 // ---- Upload ----
 const UPLOAD_EXTENSIONS = [".zip", ".kml", ".kmz"];
-const UPLOAD_TYPE_ERROR = "Use a .zip shapefile package, or a .kml / .kmz file.";
+const UPLOAD_TYPE_ERROR = "Choose a .zip shapefile, .kml or .kmz file.";
 
 function uploadFileExtension(filename) {
   const match = /\.([a-z0-9]+)$/i.exec(String(filename || "").trim());
@@ -160,7 +137,7 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
   const file = document.getElementById("upload-file").files[0];
 
   if (!name) {
-    Toast.error("Layer name is required.");
+    Toast.error("Give the layer a name.");
     return;
   }
   if (!file) {
@@ -174,7 +151,7 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
 
   const submitBtn = document.getElementById("upload-submit");
   submitBtn.disabled = true;
-  submitBtn.textContent = "Importing…";
+  submitBtn.textContent = "Uploading...";
 
   const formData = new FormData();
   formData.append("name", name);
@@ -185,7 +162,7 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
     const res = await Auth.apiFetch("/api/layers/", { method: "POST", body: formData });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(Toast.fromApiBody(body, "Upload failed.", { status: res.status }));
+      throw new Error(Toast.fromApiBody(body, "Couldn't upload the file.", { status: res.status }));
     }
     document.getElementById("upload-form").reset();
     Auth.closeModal("upload-modal");
@@ -195,10 +172,10 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
       const fmt = String(body.group.source_format || "KML").toUpperCase();
       Toast.success(`${fmt} imported as ${count} layer${count === 1 ? "" : "s"}.`);
     } else {
-      Toast.success("Shapefile imported.");
+      Toast.success("Layer uploaded.");
     }
   } catch (err) {
-    Toast.error(err.message || "Upload failed.");
+    Toast.error(err.message || "Couldn't upload the file.");
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Upload";
@@ -218,7 +195,7 @@ document.getElementById("rename-form").addEventListener("submit", async (event) 
   const id = document.getElementById("rename-id").value;
   const name = document.getElementById("rename-name").value.trim();
   if (!name) {
-    Toast.error("Layer name is required.");
+    Toast.error("Give the layer a name.");
     return;
   }
   const payload = {
@@ -228,13 +205,13 @@ document.getElementById("rename-form").addEventListener("submit", async (event) 
   try {
     const res = await Auth.apiFetch(`/api/layers/${id}/`, { method: "PATCH", body: payload });
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not update layer."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't update layer."));
     }
     Auth.closeModal("rename-modal");
     await loadLayers();
     Toast.success("Layer updated.");
   } catch (err) {
-    Toast.error(err.message || "Could not update layer.");
+    Toast.error(err.message || "Couldn't update layer.");
   }
 });
 
@@ -257,13 +234,13 @@ document.getElementById("delete-layer-confirm").addEventListener("click", async 
   try {
     const res = await Auth.apiFetch(`/api/layers/${id}/`, { method: "DELETE" });
     if (!res.ok && res.status !== 204) {
-      throw new Error(await Toast.fromResponse(res, "Could not delete layer."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't delete layer."));
     }
     Auth.closeModal("delete-layer-modal");
     await loadLayers();
     Toast.success("Layer deleted.");
   } catch (err) {
-    Toast.error(err.message || "Could not delete layer.");
+    Toast.error(err.message || "Couldn't delete layer.");
   } finally {
     btn.disabled = false;
   }
@@ -466,7 +443,7 @@ function renderColorByRows(values, categories) {
   if (!container) return;
   const keys = values || [];
   if (!keys.length) {
-    container.innerHTML = `<p class="style-panel-hint">No values found for this field.</p>`;
+    container.innerHTML = `<p class="style-panel-hint">This field has no values.</p>`;
     container.classList.remove("hidden");
     return;
   }
@@ -502,7 +479,7 @@ function renderIconByRows(values, categories, defaultIcon, defaultSize = 1) {
   if (!container) return;
   const keys = values || [];
   if (!keys.length) {
-    container.innerHTML = `<p class="style-panel-hint">No values found for this field.</p>`;
+    container.innerHTML = `<p class="style-panel-hint">This field has no values.</p>`;
     container.classList.remove("hidden");
     return;
   }
@@ -579,7 +556,7 @@ async function refreshColorByValues(preferredCategories = {}) {
   if (reqId !== STYLE_COLOR_BY_REQ) return;
   if (!values) {
     if (container) {
-      container.innerHTML = `<p class="style-panel-hint">Could not load values.</p>`;
+      container.innerHTML = `<p class="style-panel-hint">Couldn't load values.</p>`;
     }
     syncStyleFormVisibility();
     return;
@@ -611,7 +588,7 @@ async function refreshIconByValues(preferredCategories = {}) {
   if (reqId !== STYLE_ICON_BY_REQ) return;
   if (!values) {
     if (container) {
-      container.innerHTML = `<p class="style-panel-hint">Could not load values.</p>`;
+      container.innerHTML = `<p class="style-panel-hint">Couldn't load values.</p>`;
     }
     syncStyleFormVisibility();
     return;
@@ -815,7 +792,7 @@ async function ensureStylePreviewMap() {
   const container = document.getElementById("style-preview-map");
   const modal = document.getElementById("style-modal");
   if (!container || typeof mapboxgl === "undefined") {
-    setStylePreviewStatus("Map preview unavailable.");
+    setStylePreviewStatus("Preview isn't available.");
     return null;
   }
   if (STYLE_PREVIEW_MAP) {
@@ -825,7 +802,7 @@ async function ensureStylePreviewMap() {
 
   const token = (modal?.dataset.mapboxToken || "").trim();
   if (!token) {
-    setStylePreviewStatus("Mapbox token required for live preview.");
+    setStylePreviewStatus("Add a Mapbox token to see the preview.");
     return null;
   }
 
@@ -872,7 +849,7 @@ async function refreshStylePreviewNow() {
     });
     if (reqId !== STYLE_PREVIEW_REQ) return;
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not load preview."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't load preview."));
     }
     const payload = await res.json();
     if (reqId !== STYLE_PREVIEW_REQ) return;
@@ -882,7 +859,7 @@ async function refreshStylePreviewNow() {
     requestAnimationFrame(() => STYLE_PREVIEW_MAP?.resize());
   } catch (err) {
     if (reqId !== STYLE_PREVIEW_REQ) return;
-    setStylePreviewStatus(err.message || "Preview failed.");
+    setStylePreviewStatus(err.message || "Couldn't load the preview.");
   }
 }
 
@@ -1043,13 +1020,13 @@ document.getElementById("style-form").addEventListener("submit", async (event) =
       },
     });
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not save style."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't save style."));
     }
     closeStyleModal();
     await loadLayers();
     Toast.success("Style saved.");
   } catch (err) {
-    Toast.error(err.message || "Could not save style.");
+    Toast.error(err.message || "Couldn't save style.");
   }
 });
 
@@ -1124,13 +1101,13 @@ function renderShareList(layer) {
           body: { user_id: userId },
         });
         if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Could not remove access."));
+          throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
         }
         await loadLayers();
         renderShareList(findLayer(layerId));
         Toast.success("Access removed.");
       } catch (err) {
-        Toast.error(err.message || "Could not remove access.");
+        Toast.error(err.message || "Couldn't remove access.");
       }
     },
   });
@@ -1146,7 +1123,7 @@ function openShareModal(layer) {
     subtitleEl: document.getElementById("share-layer-sub"),
     subtitle: layer.name
       ? `Sharing "${layer.name}"`
-      : "Share with GeoTrak Layers users or create an external link",
+      : "Invite people or create a link",
   });
   renderShareList(layer);
   ShareUi.loadShareLinks({
@@ -1163,7 +1140,7 @@ ShareUi.bindModal({
   shareLinksUrl: (id) => `/api/layers/${id}/share-links/`,
   revokeUrl: (id, linkId) => `/api/layers/${id}/share-links/${linkId}/`,
   shareSuccess: "Layer shared.",
-  shareError: "Could not share layer.",
+  shareError: "Couldn't share layer.",
   onRevoke: (layerId, linkId) => openRevokeLinkModal(layerId, linkId),
   afterPeopleChange: async () => {
     const layerId = document.getElementById("share-layer-id").value;
@@ -1177,4 +1154,9 @@ document.addEventListener("DOMContentLoaded", () => {
   bindColorPair("style-stroke-color", "style-stroke-color-picker", "#0a2140", updateStylePreview);
   bindColorPair("label-color", "label-color-picker", "#0F2D53", updateStylePreview);
   loadLayers();
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("upload") === "1") {
+    Auth.openModal("upload-modal");
+    window.history.replaceState({}, "", "/layers/");
+  }
 });

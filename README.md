@@ -1,4 +1,4 @@
-# GeoLayers — Shapefile Layer Uploading & Mapping Platform
+# GeoLayers: Shapefile Layer Uploading & Mapping Platform
 
 Django + DRF app for uploading shapefiles into PostGIS, styling/sharing them,
 and composing them into Mapbox GL maps. Vector tiles are served by the shared
@@ -8,9 +8,9 @@ Martin instance in `../geo_infra` (function source `geolayers_tile`).
 
 - **Django 5** + **DRF** + **SimpleJWT** (browser: HttpOnly session; API clients: JWT)
 - **PostgreSQL / PostGIS** (shared `geolayers` DB from geo-infra)
-- **GDAL / ogr2ogr** — shapefile import
-- **Martin** (shared) — MVT via `layers_data.geolayers_tile`
-- **Mapbox GL JS** — map builder UI
+- **GDAL / ogr2ogr** for shapefile import
+- **Martin** (shared) for MVT via `layers_data.geolayers_tile`
+- **Mapbox GL JS** for the map builder UI
 
 ## Architecture
 
@@ -22,8 +22,8 @@ apps/
   core/      Template pages (dashboard, layers, maps)
 ```
 
-Upload flow: `.zip` shapefile → `ogr2ogr` → `layers_data.layer_<uuid>` →
-Martin `geolayers_tile?layer=` → Mapbox GL / external share link `/x/<token>/…`.
+Upload flow: `.zip` shapefile to `ogr2ogr` to `layers_data.layer_<uuid>` to
+Martin `geolayers_tile?layer=` to Mapbox GL / external share link `/x/<token>/...`.
 
 **KML / KMZ:** one file can mix points, lines and polygons, so it becomes a
 `LayerGroup` with one layer (and table) per geometry type present
@@ -31,11 +31,11 @@ Martin `geolayers_tile?layer=` → Mapbox GL / external share link `/x/<token>/�
 `kml_color` / `kml_stroke` / `kml_width`; the layer style starts from the most
 common KML style with `useSourceColors: true`, and users can restyle it.
 `/api/layer-groups/` lists, renames, shares or deletes a whole upload;
-`POST /api/maps/<id>/layers/ {"group": …}` adds all of its layers. Needs GDAL's
+`POST /api/maps/<id>/layers/ {"group": ...}` adds all of its layers. Needs GDAL's
 LIBKML driver (`ogrinfo --formats | grep LIBKML`).
 
 **Map URL / Layer URL:** owners create revocable links.
-Layer URL → `/x/<token>/style.json`. Map URL → `/m/<token>/style.json`
+Layer URL to `/x/<token>/style.json`. Map URL to `/m/<token>/style.json`
 (visible layers of the composition, live). Styles stay live; revoke / expiry / block apply immediately.
 
 ## Running with Docker (shared infrastructure)
@@ -69,16 +69,16 @@ Local live-reload: `docker compose up -d --build` (bind-mounts source).
 | File | Use |
 | --- | --- |
 | `.env` | Local development (gitignored) |
-| `.env.prod` | Production source of truth — deploy its contents as `.env` on the VPS (gitignored) |
+| `.env.prod` | Production source of truth. Deploy its contents as `.env` on the VPS (gitignored) |
 
 ## Key variables
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | `postgis://geolayers_user:…@postgis:5432/geolayers` |
+| `DATABASE_URL` | `postgis://geolayers_user:...@postgis:5432/geolayers` |
 | `MAPBOX_ACCESS_TOKEN` | Mapbox GL basemap |
 | `TILES_PUBLIC_URL` | Browser tiles base (default `/tiles`) |
-| `MARTIN_INTERNAL_URL` | Django → Martin on `geo_shared` |
+| `MARTIN_INTERNAL_URL` | Django to Martin on `geo_shared` |
 | `TILE_AUTH_SHARED_SECRET` | Nginx auth_request secret (required when `DEBUG=False`) |
 | `SHARE_LINK_MAX_TTL_DAYS` | Max days ahead for finite share-link expiry (default 365) |
 | `USE_TLS` | `True` once HTTPS terminates in front of `:8081` (Secure cookies + HSTS) |
@@ -100,7 +100,7 @@ First account: open `/onetime/` (Admin + superuser). Public accounts use `/signu
 
 ## Production deploy (GitHub Actions)
 
-Use **Actions → Deploy to production → Run workflow** on `main` after pushing. Pushes alone never deploy.
+Use **Actions to Deploy to production to Run workflow** on `main` after pushing. Pushes alone never deploy.
 The runner verifies the release first. The VPS serializes deployments with `flock`, checks for local edits, and rejects a stale workflow SHA.
 The SSH host key is pinned under the alias `geo-production`. Verify a replacement key independently before changing the pin.
 Keep all three deployments on the same VPS with access to the same lock file in `/var/lock`.
@@ -111,7 +111,7 @@ An HTTP error fails readiness. GeoTrak must serve the homepage and login, while 
 
 ### Required GitHub Actions secrets
 
-Repo **Settings → Secrets and variables → Actions**:
+Repo **Settings to Secrets and variables to Actions**:
 
 | Secret | Meaning |
 | --- | --- |

@@ -1,4 +1,4 @@
-# Generated manually — LayerShareLink + LayerShareLinkUsage for XYZ tile sharing.
+# Generated manually: LayerShareLink + LayerShareLinkUsage for XYZ tile sharing.
 
 import apps.layers.models
 import django.db.models.deletion

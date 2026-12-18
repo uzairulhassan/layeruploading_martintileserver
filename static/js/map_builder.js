@@ -14,12 +14,10 @@ const SKIP_FEATURE_KEYS = new Set([
 ]);
 const MAX_POPUP_FIELDS = 8;
 
-const ICON_POINT = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="7" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="17" cy="12" r="2.1" fill="currentColor"/></svg>`;
+const ICON_POINT = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="7" cy="15.5" r="2.4" fill="currentColor"/><circle cx="12.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="17.5" cy="15" r="2.4" fill="currentColor"/></svg>`;
 const ICON_LINE = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16.5 10 7.5l4 5 6-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_POLY = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 6.5h8.5L18.5 12 14 17.5H7.5L5 12 7 6.5Z" fill="currentColor" opacity="0.85"/></svg>`;
 const ICON_MENU = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="5.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18.5" r="1.5" fill="currentColor"/></svg>`;
-const PERMISSION_LABELS = { owner: "Owner", edit: "Can edit", view: "View only" };
-
 function setHidden(el, hidden) {
   if (!el) return;
   el.classList.toggle("hidden", !!hidden);
@@ -156,7 +154,7 @@ async function init() {
   mapboxgl.accessToken = root.dataset.mapboxToken || "";
   MAP_ID = root.dataset.mapId || "";
   if (!MAP_ID) {
-    console.error("Map builder requires a map id.");
+    console.error("Map builder needs a map id.");
     return;
   }
   bindBuilderChrome();
@@ -181,7 +179,7 @@ async function loadMap() {
   const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/`);
   if (!res.ok) {
     document.getElementById("builder-panel").innerHTML =
-      `<div class="builder-error"><p class="muted">Map not found or access denied.</p></div>`;
+      `<div class="builder-error"><p class="muted">This map doesn't exist, or you don't have access to it.</p></div>`;
     return;
   }
   MAP_DATA = await res.json();
@@ -194,7 +192,7 @@ async function loadMap() {
   const permissionValue = document.getElementById("permission-value");
   if (permissionValue) {
     permissionValue.textContent =
-      PERMISSION_LABELS[MAP_DATA.my_permission] || MAP_DATA.my_permission || "-";
+      Auth.accessLabel(MAP_DATA.my_permission) || "Unknown";
   }
   setHidden(document.getElementById("save-map-btn"), readOnly);
   setHidden(document.getElementById("share-map-btn"), !isMapOwner());
@@ -238,7 +236,7 @@ function renderActiveLayers() {
   if (stackBtn) stackBtn.disabled = readOnly || !layers.length;
 
   if (!layers.length) {
-    container.innerHTML = `<p class="layer-empty">No layers on this map yet. Use Add Layer to compose one.</p>`;
+    container.innerHTML = `<p class="layer-empty">This map has no layers yet. Use Add layer to start.</p>`;
     renderMapLegendPanel();
     return;
   }
@@ -317,7 +315,12 @@ function renderMapLegendPanel() {
   const root = document.getElementById("map-legend");
   if (!root || !window.GeoLayersLegend) return;
   const sections = GeoLayersLegend.legendSectionsFromMapLayers(MAP_DATA?.map_layers || []);
-  const collapsed = root.classList.contains("is-collapsed");
+  // Start collapsed on phones so the legend does not cover the map.
+  const firstRender = !root.dataset.rendered;
+  root.dataset.rendered = "1";
+  const collapsed = firstRender
+    ? window.matchMedia("(max-width: 720px)").matches
+    : root.classList.contains("is-collapsed");
   GeoLayersLegend.renderMapLegend(root, sections, { collapsed });
 }
 
@@ -339,7 +342,7 @@ function renderAvailableLayers() {
     return;
   }
 
-  // KML/KMZ uploads share a group id — offer one "Add group" control plus per-layer Add.
+  // KML/KMZ uploads share a group id, so offer one "Add group" control plus per-layer Add.
   const groups = new Map();
   remaining.forEach((layer) => {
     const groupId = layer.group || layer.group_detail?.id;
@@ -394,7 +397,7 @@ async function addLayerToMap(layerId) {
     body: { layer: layerId },
   });
   if (!res.ok) {
-    Toast.error(await Toast.fromResponse(res, "Could not add layer to map."));
+    Toast.error(await Toast.fromResponse(res, "Couldn't add layer to map."));
     return;
   }
   await refreshAfterLayerChange();
@@ -409,7 +412,7 @@ async function addGroupToMap(groupId) {
     body: { group: groupId },
   });
   if (!res.ok) {
-    Toast.error(await Toast.fromResponse(res, "Could not add KML/KMZ group to map."));
+    Toast.error(await Toast.fromResponse(res, "Couldn't add KML/KMZ group to map."));
     return;
   }
   await refreshAfterLayerChange();
@@ -422,12 +425,12 @@ async function removeMapLayer(mapLayerId) {
   try {
     const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/layers/${mapLayerId}/`, { method: "DELETE" });
     if (!res.ok && res.status !== 204) {
-      throw new Error(await Toast.fromResponse(res, "Could not remove layer from map."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't remove layer from map."));
     }
     await refreshAfterLayerChange();
     Toast.success("Layer removed from map.");
   } catch (err) {
-    Toast.error(err.message || "Could not remove layer from map.");
+    Toast.error(err.message || "Couldn't remove layer from map.");
   }
 }
 
@@ -435,11 +438,11 @@ async function updateMapLayer(mapLayerId, payload) {
   try {
     const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/layers/${mapLayerId}/`, { method: "PATCH", body: payload });
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not update layer."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't update layer."));
     }
     await refreshAfterLayerChange();
   } catch (err) {
-    Toast.error(err.message || "Could not update layer.");
+    Toast.error(err.message || "Couldn't update layer.");
   }
 }
 
@@ -456,11 +459,11 @@ async function moveLayer(mapLayerId, direction) {
       body: { order: sorted.map((ml) => ml.id) },
     });
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not reorder layers."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't reorder layers."));
     }
     await refreshAfterLayerChange();
   } catch (err) {
-    Toast.error(err.message || "Could not reorder layers.");
+    Toast.error(err.message || "Couldn't reorder layers.");
   }
 }
 
@@ -471,11 +474,11 @@ async function applyRecommendedStackOrder() {
     body: {},
   });
   if (!res.ok) {
-    Toast.error(await Toast.fromResponse(res, "Could not apply recommended stack order."));
+    Toast.error(await Toast.fromResponse(res, "Couldn't sort the layers."));
     return;
   }
   await refreshAfterLayerChange();
-  Toast.success("Stack order updated.");
+  Toast.success("Layers sorted.");
 }
 
 async function refreshAfterLayerChange() {
@@ -553,7 +556,7 @@ function mapLayerForFeature(feature) {
   return MAP_DATA?.map_layers?.find((ml) => String(ml.layer_detail?.id) === layerId) || null;
 }
 
-/** Simple label: road_name → Road name (same as geotrak-maps-component). */
+/** Simple label: road_name to Road name (same as geotrak-maps-component). */
 function simpleFieldLabel(name) {
   const spaced = String(name || "")
     .trim()
@@ -797,11 +800,11 @@ async function saveMapMeta() {
       },
     });
     if (!res.ok) {
-      throw new Error(await Toast.fromResponse(res, "Could not save map."));
+      throw new Error(await Toast.fromResponse(res, "Couldn't save map."));
     }
     Toast.success("Map saved.");
   } catch (err) {
-    Toast.error(err.message || "Could not save map.");
+    Toast.error(err.message || "Couldn't save map.");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -824,13 +827,13 @@ function renderShareList() {
           body: { user_id: userId },
         });
         if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Could not remove access."));
+          throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
         }
         await refreshAfterLayerChange();
         renderShareList();
         Toast.success("Access removed.");
       } catch (err) {
-        Toast.error(err.message || "Could not remove access.");
+        Toast.error(err.message || "Couldn't remove access.");
       }
     },
   });
@@ -847,7 +850,7 @@ function openShareModal() {
     subtitleEl: document.getElementById("builder-share-sub"),
     subtitle: MAP_DATA?.name
       ? `Sharing "${MAP_DATA.name}"`
-      : "Share with GeoTrak Layers users or create an external link",
+      : "Invite people or create a link",
   });
   renderShareList();
   if (owner) {
@@ -870,7 +873,7 @@ function bindShareModal() {
     shareLinksUrl: (id) => `/api/maps/${id}/share-links/`,
     revokeUrl: (id, linkId) => `/api/maps/${id}/share-links/${linkId}/`,
     shareSuccess: "Map shared.",
-    shareError: "Could not share map.",
+    shareError: "Couldn't share map.",
     onRevoke: (_mapId, linkId) => openRevokeLinkModal(linkId),
     afterPeopleChange: async () => {
       await refreshAfterLayerChange();

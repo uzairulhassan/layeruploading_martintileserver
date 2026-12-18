@@ -1,6 +1,6 @@
 /** First-party auth: session cookie + CSRF. Login is session-only (no JWT storage). */
 const Auth = (() => {
-  // Saudi Arabia (Riyadh) — fixed UTC+3, no DST. Used for every user-facing datetime.
+  // Saudi Arabia (Riyadh): fixed UTC+3, no DST. Used for every user-facing datetime.
   const RIYADH_OFFSET = "+03:00";
 
   function appTimeZone() {
@@ -64,6 +64,14 @@ const Auth = (() => {
     return String(permission || "").replace(/_/g, " ");
   }
 
+  /** Label for the current user's access to a layer or map. */
+  function accessLabel(permission) {
+    if (permission === "owner") return "Owner";
+    if (permission === "edit") return "Can edit";
+    if (permission === "view") return "View only";
+    return String(permission || "").replace(/_/g, " ");
+  }
+
   function getCookie(name) {
     const match = document.cookie.match(new RegExp(`(^|;\\s*)${name}=([^;]*)`));
     return match ? decodeURIComponent(match[2]) : null;
@@ -78,7 +86,7 @@ const Auth = (() => {
    * @param {string} [fallback]
    * @param {{ status?: number }} [options]
    */
-  function formatApiErrors(body, fallback = "Request failed.", options = {}) {
+  function formatApiErrors(body, fallback = "Something went wrong.", options = {}) {
     if (!body || typeof body !== "object") return fallback;
 
     const status = Number(options.status) || 0;
@@ -86,7 +94,7 @@ const Auth = (() => {
     const requestId = typeof body.request_id === "string" ? body.request_id.trim() : "";
 
     if (code === "INTERNAL_ERROR" || status >= 500) {
-      let msg = "Something went wrong. Please try again.";
+      let msg = "Something went wrong. Try again.";
       if (requestId) msg = `${msg} (Ref: ${requestId})`;
       return msg;
     }
@@ -125,10 +133,10 @@ const Auth = (() => {
       const opts = { status: response.status };
       if (response.status === 429) {
         throw new Error(
-          formatApiErrors(body, "Too many sign-in attempts. Please try again later.", opts)
+          formatApiErrors(body, "Too many attempts. Try again in a few minutes.", opts)
         );
       }
-      throw new Error(formatApiErrors(body, "Invalid username/email or password.", opts));
+      throw new Error(formatApiErrors(body, "That username or password doesn't look right.", opts));
     }
     const data = await response.json();
     return data.user;
@@ -146,10 +154,10 @@ const Auth = (() => {
       const opts = { status: response.status };
       if (response.status === 429) {
         throw new Error(
-          formatApiErrors(body, "Too many registration attempts. Please try again later.", opts)
+          formatApiErrors(body, "Too many attempts. Try again in a few minutes.", opts)
         );
       }
-      throw new Error(formatApiErrors(body, "Request failed.", opts));
+      throw new Error(formatApiErrors(body, "Something went wrong.", opts));
     }
     return body;
   }
@@ -195,7 +203,7 @@ const Auth = (() => {
     let available = false;
     let currentUsername = String(options.currentUsername || "").trim().toLowerCase();
     const availableMessage = options.availableMessage || "Username is available.";
-    const takenMessage = options.takenMessage || "Username is already taken.";
+    const takenMessage = options.takenMessage || "That username is taken.";
     const currentMessage = options.currentMessage || availableMessage;
 
     function setStatus(text, state) {
@@ -221,7 +229,7 @@ const Auth = (() => {
         notify();
         return;
       }
-      setStatus("Checking availability…", "pending");
+      setStatus("Checking...", "pending");
       try {
         const response = await fetch(
           `/api/auth/username-available/?username=${encodeURIComponent(username)}`,
@@ -234,7 +242,7 @@ const Auth = (() => {
           available = false;
           const err = body.errors?.username
             ? (Array.isArray(body.errors.username) ? body.errors.username[0] : body.errors.username)
-            : "Invalid username.";
+            : "That username isn't valid.";
           setStatus(err, "error");
           notify();
           return;
@@ -249,7 +257,7 @@ const Auth = (() => {
       } catch (err) {
         if (requestId !== latestRequest) return;
         available = false;
-        setStatus("Could not check username.", "error");
+        setStatus("Couldn't check username.", "error");
         notify();
       }
     }
@@ -336,7 +344,7 @@ const Auth = (() => {
           matchEl.textContent = "Passwords match.";
           matchEl.className = "field-hint is-ok";
         } else {
-          matchEl.textContent = "Passwords do not match.";
+          matchEl.textContent = "Passwords don't match.";
           matchEl.className = "field-hint is-error";
         }
       }
@@ -366,7 +374,7 @@ const Auth = (() => {
         body: "{}",
       });
     } catch (err) {
-      // Best effort — still leave the app.
+      // Best effort: still leave the app.
     }
     window.location.href = "/login/";
   }
@@ -398,7 +406,7 @@ const Auth = (() => {
         ? `/login/?next=${encodeURIComponent(next)}`
         : "/login/";
       window.location.href = loginUrl;
-      throw new Error("Session expired.");
+      throw new Error("Your session expired. Sign in again.");
     }
 
     return response;
@@ -411,6 +419,15 @@ const Auth = (() => {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  /** Plain name for a geometry type: Points, Lines or Polygons. */
+  function geometryLabel(type) {
+    const g = String(type || "").toLowerCase();
+    if (g.includes("point")) return "Points";
+    if (g.includes("line")) return "Lines";
+    if (g.includes("polygon")) return "Polygons";
+    return type ? "Mixed" : "Unknown";
   }
 
   function userInitials(user) {
@@ -484,7 +501,10 @@ const Auth = (() => {
 
   function openModal(id) {
     const el = document.getElementById(id);
-    if (el) el.classList.remove("hidden");
+    if (!el) return;
+    el.classList.remove("hidden");
+    const focusTarget = el.querySelector("[data-autofocus]");
+    if (focusTarget) window.requestAnimationFrame(() => focusTarget.focus());
   }
 
   function closeModal(id) {
@@ -492,9 +512,37 @@ const Auth = (() => {
     if (el) el.classList.add("hidden");
   }
 
+  function topOpenModal() {
+    const open = [...document.querySelectorAll(".modal-backdrop:not(.hidden)")];
+    return open[open.length - 1] || null;
+  }
+
+  /**
+   * Close buttons, backdrop clicks and Escape close dialogs. Dialogs marked
+   * data-modal-static (the style editor) only close from their own buttons.
+   */
   function bindModalClosers() {
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+
+    document.querySelectorAll(".modal-backdrop:not([data-modal-static])").forEach((backdrop) => {
+      let pressedOnBackdrop = false;
+      backdrop.addEventListener("mousedown", (event) => {
+        pressedOnBackdrop = event.target === backdrop;
+      });
+      backdrop.addEventListener("click", (event) => {
+        if (pressedOnBackdrop && event.target === backdrop) closeModal(backdrop.id);
+        pressedOnBackdrop = false;
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const modal = topOpenModal();
+      if (!modal || modal.hasAttribute("data-modal-static")) return;
+      event.preventDefault();
+      closeModal(modal.id);
     });
   }
 
@@ -512,9 +560,10 @@ const Auth = (() => {
     bindModalClosers,
     renderShareHit,
     renderSharePerson,
-    sharePermissionLabel,
     syncHeaderAvatar,
-    appTimeZone,
+    userInitials,
+    geometryLabel,
+    accessLabel,
     shareLinkMaxTtlDays,
     formatAppDate,
     formatAppDateTime,

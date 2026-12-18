@@ -171,7 +171,7 @@ class KmlImportTests(TransactionTestCase):
             {t: layer.feature_count for t, layer in layers.items()},
             {"MultiPoint": 2, "MultiLineString": 3, "MultiPolygon": 3},
         )
-        self.assertEqual(layers["MultiPoint"].name, "Survey – Points")
+        self.assertEqual(layers["MultiPoint"].name, "Survey (Points)")
         for layer in layers.values():
             self.assertEqual(layer.owner, self.owner)
             self.assertEqual(layer.srid, 4326)
@@ -281,7 +281,7 @@ def _make_group(owner, name="Survey"):
                 f"VALUES ('f', 'rgba(255,0,0,1)', ST_SetSRID({geom_sql}, 4326))"
             )
             LayerInfo.objects.create(
-                owner=owner, group=group, name=f"{name} – {geom_type}", schema_name="layers_data",
+                owner=owner, group=group, name=f"{name} ({geom_type})", schema_name="layers_data",
                 table_name=table, geometry_type=geom_type, feature_count=1,
             )
     return group
@@ -384,7 +384,7 @@ class LayerGroupApiTests(TestCase):
         line.style = {"color": "#ff0000", "opacity": 0.4, "strokeWidth": 3, "useSourceColors": True}
         paint = build_layer_paint_layers(layer=line, source_id="s")[0][0]["paint"]
         self.assertEqual(paint["line-color"], ["to-color", ["get", "kml_color"], "#ff0000"])
-        # Source width is density- and zoom-scaled: ["*", ["*", ["case", …], dens], zoomFactor]
+        # Source width is density- and zoom-scaled: ["*", ["*", ["case", ...], dens], zoomFactor]
         self.assertEqual(paint["line-width"][0], "*")
         self.assertEqual(paint["line-width"][1][0], "*")
         self.assertEqual(paint["line-width"][1][1][0], "case")

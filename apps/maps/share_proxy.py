@@ -1,7 +1,7 @@
 """Map URL endpoints (Django fallback when Nginx is not in front).
 
-* ``/m/<token>/style.json`` — Map URL (composition Style Spec). Always Django.
-* ``/m/<token>/<table>/<z>/<x>/<y>.pbf`` — tiles for a layer on that map. In
+* ``/m/<token>/style.json``: Map URL (composition Style Spec). Always Django.
+* ``/m/<token>/<table>/<z>/<x>/<y>.pbf``: tiles for a layer on that map. In
   Docker, Nginx + Martin handle ``.pbf``; this view is the no-Nginx fallback.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def serve_shared_map_tile(request, token, table, z, x, y):
         return share_deny_response(deny)
     if not map_share_allows_table(link, table):
         response = HttpResponse(
-            "You do not have access to this layer.",
+            "You don't have access to this layer.",
             status=403,
             content_type="text/plain",
         )

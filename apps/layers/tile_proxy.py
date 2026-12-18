@@ -1,7 +1,7 @@
 """Layer URL endpoints (Django fallback when Nginx is not in front).
 
-* ``/x/<token>/style.json`` — Layer URL (Style Spec). Always served by Django.
-* ``/x/<token>/<z>/<x>/<y>.pbf`` — tiles for the same token. In Docker, Nginx
+* ``/x/<token>/style.json``: Layer URL (Style Spec). Always served by Django.
+* ``/x/<token>/<z>/<x>/<y>.pbf``: tiles for the same token. In Docker, Nginx
   auth_request + Martin handle ``.pbf``; this view is the no-Nginx fallback.
 """
 import json

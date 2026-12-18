@@ -1,10 +1,9 @@
 {% extends "registration/base_auth.html" %}
 {% load static %}
-{% block title %}Initial Setup · GeoTrak Layers{% endblock %}
+{% block title %}Set up GeoTrak Layers{% endblock %}
 {% block auth_panel %}
-<p class="auth-kicker">One-time setup</p>
-<h1>Create Admin</h1>
-<p class="auth-lede">Set up the first administrator for this instance.</p>
+<h1>Create the admin account</h1>
+<p class="auth-lede">This account will manage GeoTrak Layers.</p>
 
 <form
   id="register-form"
@@ -23,7 +22,7 @@
     <input type="email" id="email" name="email" required autocomplete="email" placeholder="admin@example.com">
   </div>
   {% include "registration/include_password_fields.html" %}
-  <button type="submit" id="register-submit" class="btn btn-primary btn-block auth-submit">Create Admin</button>
+  <button type="submit" id="register-submit" class="btn btn-primary btn-block auth-submit">Create admin account</button>
 </form>
 {% endblock %}
 {% block auth_scripts %}

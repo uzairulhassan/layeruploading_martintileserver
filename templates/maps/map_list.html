@@ -1,52 +1,17 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Maps · GeoTrak Layers{% endblock %}
+{% block title %}Maps{% endblock %}
 {% block content %}
 <div class="workspace">
-  <section class="page-hero">
-    <svg class="page-hero-topo" aria-hidden="true" viewBox="0 0 960 240" preserveAspectRatio="xMidYMid slice">
-      <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
-        <path d="M-20 180C80 145 160 210 280 175S460 120 580 155 760 215 980 160"/>
-        <path d="M-40 130C70 100 150 165 270 130S450 75 570 110 750 170 1000 115"/>
-        <path d="M-30 85C90 60 170 120 290 85S470 30 590 70 770 125 990 80"/>
-        <path d="M40 45C150 25 230 75 340 45S520 8 640 38 820 85 980 40"/>
-        <path opacity="0.5" d="M120 210C220 185 300 235 410 205S590 155 710 185 880 235 1040 190"/>
-      </g>
-    </svg>
-
-    <div class="page-hero-lead">
-      <div class="page-hero-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none">
-          <path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5 9 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-          <path d="M9 4.5v13M15 6.5v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <div class="page-hero-copy">
-        <h1>Maps</h1>
-        <p class="lede">Compose layers into saved, shareable web maps.</p>
+  <header class="page-head">
+    <div class="page-head-copy">
+      <span class="page-head-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5 9 4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4.5v13M15 6.5v13" stroke="currentColor" stroke-width="1.8"/></svg></span>
+      <div>
+      <h1>Maps</h1>
+      <p class="page-head-sub">Put layers together into maps you can save and share.</p>
       </div>
     </div>
-
-    <div class="page-hero-visual" aria-hidden="true">
-      <svg class="page-hero-art" viewBox="0 0 240 168" fill="none">
-        <defs>
-          <linearGradient id="mapsHeroA" x1="40" y1="40" x2="190" y2="125" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#9ec4ff"/><stop offset="1" stop-color="#3b82f6"/>
-          </linearGradient>
-          <linearGradient id="mapsHeroB" x1="50" y1="20" x2="180" y2="105" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#d2e4ff"/><stop offset="1" stop-color="#74a9ff"/>
-          </linearGradient>
-        </defs>
-        <ellipse cx="120" cy="150" rx="70" ry="10" fill="#1d6ef5" opacity="0.12"/>
-        <path d="M38 50 92 28v84L38 134V50Z" fill="url(#mapsHeroA)" opacity="0.88"/>
-        <path d="M92 28 150 46v84L92 112V28Z" fill="url(#mapsHeroB)" opacity="0.96"/>
-        <path d="M150 46 196 32v84l-46 14V46Z" fill="#1d6ef5" opacity="0.55"/>
-        <path d="M120 16c-9 0-16.2 7.1-16.2 15.9 0 11.3 12.9 27.5 15.2 30.3a1.4 1.4 0 0 0 2 0c2.3-2.8 15.2-19 15.2-30.3 0-8.8-7.2-15.9-16.2-15.9Z" fill="#1d6ef5"/>
-        <circle cx="120" cy="31.5" r="5.4" fill="#fff"/>
-      </svg>
-    </div>
-
-    <div class="page-hero-actions">
+    <div class="page-head-actions">
       <button type="button" class="btn btn-primary" id="open-create-map-modal">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
@@ -54,13 +19,13 @@
         New map
       </button>
     </div>
-  </section>
+  </header>
 
   <div class="workspace-panel">
     <div class="workspace-toolbar">
       <div class="workspace-filters" role="tablist" aria-label="Filter maps">
         <button type="button" class="workspace-filter is-active" role="tab" aria-selected="true" data-map-filter="all">All</button>
-        <button type="button" class="workspace-filter" role="tab" aria-selected="false" data-map-filter="owned">Created</button>
+        <button type="button" class="workspace-filter" role="tab" aria-selected="false" data-map-filter="owned">Mine</button>
         <button type="button" class="workspace-filter" role="tab" aria-selected="false" data-map-filter="shared">Shared with me</button>
       </div>
       <label class="workspace-search">
@@ -84,7 +49,7 @@
           </tr>
         </thead>
         <tbody id="maps-tbody">
-          <tr><td colspan="5" class="muted">Loading…</td></tr>
+          <tr class="skeleton-row"><td colspan="5"><div class="skeleton-lines" aria-label="Loading maps"><span></span><span></span><span></span></div></td></tr>
         </tbody>
       </table>
     </div>
@@ -102,15 +67,15 @@
           </svg>
         </span>
         <div class="modal-title-copy">
-          <h2 id="create-map-title">Create a new map</h2>
-          <p class="modal-sub">Name your project, then add and style layers in the builder.</p>
+          <h2 id="create-map-title">New map</h2>
+          <p class="modal-sub">Name it now. You'll add layers next.</p>
         </div>
       </div>
     </div>
     <form id="create-map-form" class="modal-form">
       <div class="form-group">
         <label for="new-map-name">Map name</label>
-        <input type="text" id="new-map-name" required placeholder="e.g. Regional Land Use" autocomplete="off">
+        <input type="text" id="new-map-name" required placeholder="e.g. Regional land use" autocomplete="off" data-autofocus>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn" data-close-modal="create-map-modal">Cancel</button>
@@ -134,7 +99,7 @@
         </span>
         <div class="modal-title-copy">
           <h2 id="share-map-title">Share map</h2>
-          <p id="share-map-sub" class="modal-sub">Share with GeoTrak Layers users or create an external link</p>
+          <p id="share-map-sub" class="modal-sub">Invite people or create a link</p>
         </div>
       </div>
       <button type="button" class="modal-dismiss" data-close-modal="share-modal" aria-label="Close">
@@ -152,13 +117,13 @@
           <span class="share-tab-icon" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M3.8 18.2c.7-2.6 2.7-4.1 5.2-4.1s4.5 1.5 5.2 4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16.6" cy="9" r="2.3" stroke="currentColor" stroke-width="1.7"/><path d="M15.3 14.2c1.6.2 3 1.1 3.7 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </span>
-          <span>GeoTrak Layers Users</span>
+          <span>People</span>
         </button>
         <button type="button" class="share-tab" role="tab" id="share-tab-external" aria-selected="false" aria-controls="share-panel-external" data-share-tab="external">
           <span class="share-tab-icon" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M10.2 13.8a4.2 4.2 0 0 1 0-5.9l2.1-2.1a4.2 4.2 0 0 1 5.9 5.9l-1 1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13.8 10.2a4.2 4.2 0 0 1 0 5.9l-2.1 2.1a4.2 4.2 0 1 1-5.9-5.9l1-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </span>
-          <span>External Share</span>
+          <span>External link</span>
         </button>
       </div>
 
@@ -168,7 +133,7 @@
             <span class="share-callout-icon" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.25" stroke="currentColor" stroke-width="1.7"/><path d="M12 10.5V16M12 7.8v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </span>
-            <p>Share this map with users who use GeoTrak Layers. They can open the map and see its layers inside the app. This does not add those layers to their Layers list, and it does not create a public URL.</p>
+            <p>People you add can open this map after they sign in. Its layers won't appear on their Layers page, and nothing is made public.</p>
           </div>
 
           <div class="share-invite-card">
@@ -205,7 +170,7 @@
             <span class="share-callout-icon" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M10.2 13.8a4.2 4.2 0 0 1 0-5.9l2.1-2.1a4.2 4.2 0 0 1 5.9 5.9l-1 1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13.8 10.2a4.2 4.2 0 0 1 0 5.9l-2.1 2.1a4.2 4.2 0 1 1-5.9-5.9l1-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             </span>
-            <p>Create a public URL for external apps. It shows this map’s currently visible layers. Access ends when the link expires or you revoke it.</p>
+            <p>Create a link for other apps and websites. It shows the layers that are visible on this map until it expires or you revoke it.</p>
           </div>
 
           <div class="external-create" id="external-create-panel">
@@ -215,19 +180,19 @@
                 <label class="external-choice-option">
                   <input type="radio" name="external-link-type" value="expiring" checked>
                   <span class="external-choice-copy">
-                    <span class="external-choice-title">Expirable</span>
-                    <span class="external-choice-desc">Ends on a date you choose</span>
+                    <span class="external-choice-title">Expires</span>
+                    <span class="external-choice-desc">Stops working on a date you pick</span>
                   </span>
                 </label>
                 <label class="external-choice-option">
                   <input type="radio" name="external-link-type" value="permanent">
                   <span class="external-choice-copy">
-                    <span class="external-choice-title">No expiry</span>
-                    <span class="external-choice-desc">Valid until you revoke</span>
+                    <span class="external-choice-title">Never expires</span>
+                    <span class="external-choice-desc">Works until you revoke it</span>
                   </span>
                 </label>
               </div>
-              <p id="external-permanent-hint" class="share-field-hint is-hidden">Treat this URL like a password. Revoke it anytime to shut access off.</p>
+              <p id="external-permanent-hint" class="share-field-hint is-hidden">Anyone with this link can see the data, so share it with care.</p>
             </div>
 
             <div id="external-expiry-wrap" class="form-group">
@@ -237,7 +202,7 @@
             </div>
 
             <button type="button" class="btn btn-primary share-generate-btn" id="external-create-btn">
-              <span class="share-generate-label">Generate link</span>
+              <span class="share-generate-label">Create link</span>
               <span class="share-generate-spinner" aria-hidden="true"></span>
             </button>
           </div>
@@ -253,7 +218,7 @@
       </div>
     </div>
 
-    <div class="modal-footer modal-footer-share">
+    <div class="modal-footer">
       <button type="button" class="btn" data-close-modal="share-modal">Done</button>
     </div>
   </div>
@@ -271,8 +236,8 @@
           </svg>
         </span>
         <div class="modal-title-copy">
-          <h2 id="revoke-link-modal-title">Revoke share link</h2>
-          <p class="modal-sub" id="revoke-link-modal-desc">Anyone using this share link will lose access right away.</p>
+          <h2 id="revoke-link-modal-title">Revoke link</h2>
+          <p class="modal-sub" id="revoke-link-modal-desc">Anyone using it loses access right away.</p>
         </div>
       </div>
     </div>
@@ -280,8 +245,8 @@
       <input type="hidden" id="revoke-link-id">
       <input type="hidden" id="revoke-link-map-id">
       <div class="confirm-callout">
-        <p class="confirm-label">You are about to revoke this link</p>
-        <p class="confirm-note">This action cannot be undone.</p>
+        <p class="confirm-label">You're about to revoke this link</p>
+        <p class="confirm-note">This can't be undone.</p>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn" data-close-modal="revoke-link-modal">Cancel</button>
@@ -304,16 +269,16 @@
         </span>
         <div class="modal-title-copy">
           <h2 id="delete-modal-title">Delete map</h2>
-          <p class="modal-sub" id="delete-modal-desc">This permanently removes the map and its layer layout.</p>
+          <p class="modal-sub" id="delete-modal-desc">Your layers stay. Only the map is removed.</p>
         </div>
       </div>
     </div>
     <div class="modal-body">
       <input type="hidden" id="delete-id">
       <div class="confirm-callout">
-        <p class="confirm-label">You are about to delete</p>
+        <p class="confirm-label">You're about to delete</p>
         <p class="confirm-name" id="delete-map-name"></p>
-        <p class="confirm-note">This action cannot be undone.</p>
+        <p class="confirm-note">This can't be undone.</p>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn" data-close-modal="delete-modal">Cancel</button>

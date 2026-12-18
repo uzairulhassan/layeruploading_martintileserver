@@ -72,7 +72,7 @@ def build_map_share_style(
     """Return a Mapbox Style Spec v8 document for ``map_project``.
 
     ``tiles_url_for_table(table_name)`` must return an absolute XYZ template
-    ``…/m/<token>/<table>/{z}/{x}/{y}.pbf`` for this share token.
+    ``.../m/<token>/<table>/{z}/{x}/{y}.pbf`` for this share token.
 
     Only visible ``MapLayer`` rows are included. When layer bounds are known,
     ``metadata.geolayers:bounds`` is set; if the map still has the create-map
