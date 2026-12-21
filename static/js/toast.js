@@ -23,14 +23,7 @@ const Toast = (() => {
     return el;
   }
 
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
+  const { escapeHtml } = Auth; // auth.js loads just before this file
 
   function iconFor(type) {
     if (type === "success") {

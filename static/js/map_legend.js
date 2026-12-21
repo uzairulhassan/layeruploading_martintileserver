@@ -3,13 +3,7 @@
  * (same shape as ``geolayers:legend`` on share styles).
  */
 (function (global) {
-  function escapeHtml(text) {
-    return String(text ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
+  const { escapeHtml } = Auth; // auth.js (base.html) loads first
 
   function legendSectionsFromMapLayers(mapLayers) {
     return [...(mapLayers || [])]

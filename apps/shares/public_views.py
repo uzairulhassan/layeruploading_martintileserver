@@ -48,10 +48,6 @@ def _tiles_url(request, token: str, layer_id: str) -> str:
     return request.build_absolute_uri(f"/s/{token}/{layer_id}/") + "{z}/{x}/{y}.pbf"
 
 
-def _document(request, link: ShareLink) -> dict:
-    return build_share_document(link, tiles_url_for_layer=lambda layer_id: _tiles_url(request, link.token, layer_id))
-
-
 def share_document(request, token):
     """The style document. ``no-cache`` + ETag: clients revalidate cheaply and see edits at once."""
     if request.method == "OPTIONS":
@@ -62,7 +58,7 @@ def share_document(request, token):
     if deny:
         return _deny(deny)
 
-    doc = _document(request, link)
+    doc = build_share_document(link, tiles_url_for_layer=lambda layer_id: _tiles_url(request, link.token, layer_id))
     etag = f'"{doc["metadata"]["geolayers:revision"]}"'
     if request.headers.get("If-None-Match") == etag:
         response = HttpResponse(status=304)
@@ -120,12 +116,6 @@ def share_display(request, token):
         except DisplayError as exc:
             return _cors(JsonResponse({"detail": str(exc), "code": "invalid"}, status=400), methods=methods)
 
-    response = JsonResponse(
-        {
-            "kind": link.kind,
-            "revision": _document(request, link)["metadata"]["geolayers:revision"],
-            "layers": display_state(link),
-        }
-    )
+    response = JsonResponse({"kind": link.kind, "layers": display_state(link)})
     response["Cache-Control"] = "no-store"
     return _cors(response, methods=methods)

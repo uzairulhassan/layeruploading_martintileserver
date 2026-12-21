@@ -95,12 +95,6 @@ media/*
 # Tools and temporary files
 **/.vscode
 **/.idea
-**/.cursor
-**/.cursorignore
-**/.cursorrules
-**/.codex
-**/.agents
-**/.claude
 **/.DS_Store
 **/Thumbs.db
 **/Desktop.ini

@@ -90,22 +90,9 @@ backup.sql
 *.kmz
 *.kml
 
-# Local tools and workspace files
+# Editors
 .vscode/
 .idea/
-.cursor/
-.cursorignore
-.cursorrules
-.codex/
-.agents/
-.claude/
-AGENTS.md
-AGENTS.override.md
-AGENTS.local.md
-WORKSPACE_CONTEXT.md
-CLAUDE.md
-GEMINI.md
-.github/copilot-instructions.md
 
 # OS, logs and temporary files
 .DS_Store
