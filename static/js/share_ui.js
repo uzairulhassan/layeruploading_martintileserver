@@ -491,17 +491,9 @@ window.ShareUi = (function () {
   }
 
   return {
-    icons,
-    setCount,
-    setGenerateBusy,
-    setTab,
-    resetCreateForm,
-    emptyState,
-    usageStats,
     renderPeopleList,
     prepareOpen,
     loadShareLinks,
     bindModal,
-    resetNewLink,
   };
 })();

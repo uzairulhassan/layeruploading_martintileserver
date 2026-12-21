@@ -272,38 +272,26 @@ def _feature_width(style: dict, fallback: float):
     return fallback
 
 
+# (zoom, share of the authored width, minimum width) for line widths.
+_LINE_WIDTH_STOPS = ((8, 0.45, 0.55), (11, 0.7, 0.85), (14, 0.9, 1.1), (16, 1.0, 0.0))
+
+
 def _zoom_scaled_line_width(base_width: object, *, density_scale: float = 1.0):
-    """Keep corridors tidy at city zoom; grow toward the authored width when close."""
+    """Keep corridors tidy at city zoom; grow toward the authored width when close.
+
+    ``base_width`` is a number or a per-feature expression (KML ``kml_width``).
+    Mapbox only accepts ``zoom`` as the input of a top-level ``interpolate``, so a
+    per-feature width is scaled inside each zoom stop rather than wrapped around it.
+    """
     density_scale = max(0.35, float(density_scale or 1.0))
-    zoom_factor = [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        8,
-        0.45,
-        11,
-        0.7,
-        14,
-        0.9,
-        16,
-        1.0,
-    ]
-    if isinstance(base_width, (int, float)):
-        width = float(base_width) * density_scale
-        return [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            8,
-            round(max(0.55, width * 0.45), 2),
-            11,
-            round(max(0.85, width * 0.7), 2),
-            14,
-            round(max(1.1, width * 0.9), 2),
-            16,
-            round(width, 2),
-        ]
-    return ["*", ["*", base_width, density_scale], zoom_factor]
+    expr: list = ["interpolate", ["linear"], ["zoom"]]
+    for zoom, share, minimum in _LINE_WIDTH_STOPS:
+        if isinstance(base_width, (int, float)):
+            value = round(max(minimum, float(base_width) * density_scale * share), 2)
+        else:
+            value = ["max", minimum, ["*", base_width, round(density_scale * share, 4)]]
+        expr.extend([zoom, value])
+    return expr
 
 
 def _label_text_size(label_config: dict):

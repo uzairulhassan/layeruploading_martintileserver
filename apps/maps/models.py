@@ -7,9 +7,6 @@ from django.utils import timezone
 from apps.layers.models import LayerInfo
 from apps.layers.share_policy import generate_share_token
 
-# Kept for historical migration defaults (maps.0002).
-_generate_map_share_token = generate_share_token
-
 
 class MapProject(models.Model):
     """A saved composition of layers with a basemap, viewport and z-order."""

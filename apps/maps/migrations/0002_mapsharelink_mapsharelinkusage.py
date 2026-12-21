@@ -1,6 +1,6 @@
 # MapShareLink + MapShareLinkUsage for external map composition sharing.
 
-import apps.maps.models
+import apps.layers.share_policy
 import django.db.models.deletion
 import uuid
 from django.conf import settings
@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
                 (
                     "token",
                     models.CharField(
-                        default=apps.maps.models._generate_map_share_token,
+                        default=apps.layers.share_policy.generate_share_token,
                         editable=False,
                         max_length=64,
                         unique=True,

@@ -384,10 +384,13 @@ class LayerGroupApiTests(TestCase):
         line.style = {"color": "#ff0000", "opacity": 0.4, "strokeWidth": 3, "useSourceColors": True}
         paint = build_layer_paint_layers(layer=line, source_id="s")[0][0]["paint"]
         self.assertEqual(paint["line-color"], ["to-color", ["get", "kml_color"], "#ff0000"])
-        # Source width is density- and zoom-scaled: ["*", ["*", ["case", ...], dens], zoomFactor]
-        self.assertEqual(paint["line-width"][0], "*")
-        self.assertEqual(paint["line-width"][1][0], "*")
-        self.assertEqual(paint["line-width"][1][1][0], "case")
+        # Source width is zoom-scaled with zoom on top (a Mapbox requirement):
+        # ["interpolate", ["linear"], ["zoom"], 8, ["max", min, ["*", ["case", ...], k]], ...]
+        width = paint["line-width"]
+        self.assertEqual(width[:3], ["interpolate", ["linear"], ["zoom"]])
+        self.assertEqual(width[4][0], "max")
+        self.assertEqual(width[4][2][1][0], "case")
+        self.assertNotIn(["zoom"], width[4:])
         self.assertEqual(paint["line-opacity"], 1)
 
         line.style = {"color": "#00ff00", "opacity": 0.4, "strokeWidth": 3}

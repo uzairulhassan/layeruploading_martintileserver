@@ -6,9 +6,6 @@ from django.utils import timezone
 
 from .share_policy import generate_share_token
 
-# Kept for historical migration defaults (layers.0002).
-_generate_share_token = generate_share_token
-
 
 class LayerGroup(models.Model):
     """One KML/KMZ upload, split into up to three layers (points, lines, polygons).
