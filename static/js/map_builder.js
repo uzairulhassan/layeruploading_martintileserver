@@ -5,7 +5,10 @@ let ALL_LAYERS = [];
 let GL_MAP = null;
 let MAP_ID = null;
 let FEATURE_POPUP = null;
+let MAP_REVISION = null;
 const ADDED_MAPBOX_LAYER_IDS = [];
+// Pick up edits made elsewhere (share-link apps, other users) while the builder is open.
+const REVISION_POLL_MS = 30000;
 
 /* Keep in sync with geotrak-maps-component/src/featurePopup.js */
 const SKIP_FEATURE_KEYS = new Set([
@@ -160,6 +163,28 @@ async function init() {
   bindBuilderChrome();
   bindShareModal();
   await loadMap();
+  startRevisionWatch();
+}
+
+async function fetchRevision() {
+  const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/revision/`);
+  if (!res.ok) return null;
+  return (await res.json()).revision || null;
+}
+
+async function checkForOutsideChanges() {
+  if (!MAP_DATA || document.hidden) return;
+  const revision = await fetchRevision().catch(() => null);
+  if (!revision || revision === MAP_REVISION) return;
+  // Don't redraw under an open layer menu or a slider being dragged.
+  if (document.querySelector(".layer-menu-dropdown:not(.hidden), .layer-opacity-slider:active")) return;
+  await refreshAfterLayerChange();
+}
+
+function startRevisionWatch() {
+  window.setInterval(checkForOutsideChanges, REVISION_POLL_MS);
+  window.addEventListener("focus", checkForOutsideChanges);
+  document.addEventListener("visibilitychange", checkForOutsideChanges);
 }
 
 function toggleMapNameEditing() {
@@ -183,6 +208,7 @@ async function loadMap() {
     return;
   }
   MAP_DATA = await res.json();
+  MAP_REVISION = await fetchRevision();
 
   document.getElementById("map-name-input").value = MAP_DATA.name;
   document.getElementById("basemap-select").value = MAP_DATA.basemap_style;
@@ -245,14 +271,24 @@ function renderActiveLayers() {
   const maxOrder = Math.max(...orders);
   const minOrder = Math.min(...orders);
 
+  const chip = (field, label, on) => `
+      <button type="button" class="layer-chip${on ? " is-on" : ""}" data-toggle-field="${field}" aria-pressed="${on}" ${readOnly ? "disabled" : ""}>${label}</button>`;
+
   container.innerHTML = layers.map((ml) => {
-    const pct = opacityPct(ml.opacity);
+    const pct = opacityPct(ml.effective_opacity);
     const name = Auth.escapeHtml(ml.layer_detail.name);
     const geom = ml.layer_detail.geometry_type || "";
     const canBringForward = ml.order < maxOrder;
     const canSendBack = ml.order > minOrder;
+    const chips = [
+      ml.has_labels ? chip("show_labels", "Labels", ml.show_labels) : "",
+      ml.has_icons ? chip("show_icons", "Icons", ml.show_icons) : "",
+    ].join("");
+    const unavailable = ml.available
+      ? ""
+      : `<span class="layer-unavailable" title="This layer is no longer shared with the map owner, so it isn't drawn or shared.">Unavailable</span>`;
     return `
-    <div class="layer-control-row${!ml.visible ? " is-off" : ""}" data-map-layer-id="${ml.id}" style="--opacity-pct:${pct}%">
+    <div class="layer-control-row${!ml.visible ? " is-off" : ""}${ml.available ? "" : " is-unavailable"}" data-map-layer-id="${ml.id}" style="--opacity-pct:${pct}%">
       <input class="layer-check" type="checkbox" data-toggle-visible ${ml.visible ? "checked" : ""} ${readOnly ? "disabled" : ""} aria-label="Toggle ${name}">
       <span class="layer-type-icon" title="${Auth.escapeHtml(geom || "Layer")}">${geometryIcon(geom)}</span>
       <span class="layer-name" title="${name}">${name}</span>
@@ -269,7 +305,8 @@ function renderActiveLayers() {
         </div>
       </div>
       ` : `<span class="layer-menu" aria-hidden="true"></span>`}
-      <input class="layer-opacity-slider" type="range" min="0" max="1" step="0.05" value="${ml.opacity}" data-opacity ${readOnly ? "disabled" : ""} aria-label="Opacity for ${name}">
+      <input class="layer-opacity-slider" type="range" min="0" max="1" step="0.05" value="${ml.effective_opacity}" data-opacity ${readOnly ? "disabled" : ""} aria-label="Opacity for ${name}">
+      ${chips || unavailable ? `<div class="layer-chips">${unavailable}${chips}</div>` : ""}
     </div>`;
   }).join("");
 
@@ -278,6 +315,14 @@ function renderActiveLayers() {
     row.querySelector("[data-toggle-visible]").addEventListener("change", (e) => {
       row.classList.toggle("is-off", !e.target.checked);
       updateMapLayer(mapLayerId, { visible: e.target.checked });
+    });
+    row.querySelectorAll("[data-toggle-field]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const on = btn.getAttribute("aria-pressed") !== "true";
+        btn.setAttribute("aria-pressed", String(on));
+        btn.classList.toggle("is-on", on);
+        updateMapLayer(mapLayerId, { [btn.dataset.toggleField]: on });
+      });
     });
 
     const opacityInput = row.querySelector("[data-opacity]");
@@ -483,7 +528,9 @@ async function applyRecommendedStackOrder() {
 
 async function refreshAfterLayerChange() {
   const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/`);
+  if (!res.ok) return;
   MAP_DATA = await res.json();
+  MAP_REVISION = await fetchRevision();
   updateLayersBadge();
   renderActiveLayers();
   if (!isReadOnly()) renderAvailableLayers();
@@ -810,74 +857,44 @@ async function saveMapMeta() {
   }
 }
 
-/* -- Share modal (GeoTrak Layers users + external share) -- */
+/* -- Share modal (GeoTrak Layers users + share links) -- */
 
-function openRevokeLinkModal(linkId) {
-  document.getElementById("revoke-link-id").value = linkId;
-  Auth.openModal("revoke-link-modal");
-}
-
-function renderShareList() {
-  ShareUi.renderPeopleList(MAP_DATA?.shares || [], {
-    canRemove: isMapOwner(),
-    onRemove: async (userId) => {
-      try {
-        const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/unshare/`, {
-          method: "POST",
-          body: { user_id: userId },
-        });
-        if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
-        }
-        await refreshAfterLayerChange();
-        renderShareList();
-        Toast.success("Access removed.");
-      } catch (err) {
-        Toast.error(err.message || "Couldn't remove access.");
-      }
-    },
-  });
+async function removeMapShare(userId) {
+  try {
+    const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/unshare/`, {
+      method: "POST",
+      body: { user_id: userId },
+    });
+    if (!res.ok) {
+      throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
+    }
+    await refreshAfterLayerChange();
+    ShareUi.renderPeople(MAP_DATA?.shares);
+    Toast.success("Access removed.");
+  } catch (err) {
+    Toast.error(err.message || "Couldn't remove access.");
+  }
 }
 
 function openShareModal() {
-  const owner = isMapOwner();
-  setHidden(document.getElementById("share-people-owner"), !owner);
-  setHidden(document.getElementById("share-people-viewer"), owner);
-  setHidden(document.getElementById("external-owner-only"), !owner);
-  setHidden(document.getElementById("external-viewer-note"), owner);
-
-  ShareUi.prepareOpen({
-    subtitleEl: document.getElementById("builder-share-sub"),
-    subtitle: MAP_DATA?.name
-      ? `Sharing "${MAP_DATA.name}"`
-      : "Invite people or create a link",
+  ShareUi.open({
+    id: MAP_ID,
+    name: MAP_DATA?.name,
+    shares: MAP_DATA?.shares,
+    canManage: isMapOwner(),
+    onRemovePerson: removeMapShare,
   });
-  renderShareList();
-  if (owner) {
-    ShareUi.loadShareLinks({
-      listUrl: `/api/maps/${MAP_ID}/share-links/`,
-      includeLayerCount: true,
-      onRevoke: (linkId) => openRevokeLinkModal(linkId),
-    });
-  }
-  Auth.openModal("share-modal");
 }
 
 function bindShareModal() {
   ShareUi.bindModal({
-    includeLayerCount: true,
-    canManage: () => isMapOwner(),
-    getResourceId: () => MAP_ID,
-    getRevokeResourceId: () => MAP_ID,
+    kind: "map",
     shareUrl: (id) => `/api/maps/${id}/share/`,
-    shareLinksUrl: (id) => `/api/maps/${id}/share-links/`,
-    revokeUrl: (id, linkId) => `/api/maps/${id}/share-links/${linkId}/`,
     shareSuccess: "Map shared.",
     shareError: "Couldn't share map.",
-    onRevoke: (_mapId, linkId) => openRevokeLinkModal(linkId),
     afterPeopleChange: async () => {
       await refreshAfterLayerChange();
-      renderShareList();
+      ShareUi.renderPeople(MAP_DATA?.shares);
     },
   });
 }

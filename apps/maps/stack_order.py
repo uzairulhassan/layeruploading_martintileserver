@@ -57,7 +57,7 @@ def insert_map_layer_with_stack(
     map_project: MapProject,
     layer: LayerInfo,
     visible: bool = True,
-    opacity: float = 1.0,
+    opacity: float | None = None,
     style_override=None,
     explicit_order: int | None = None,
 ) -> MapLayer:

@@ -19,7 +19,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.roles import CANONICAL_APP_PERMISSIONS
-from apps.layers.models import LayerInfo, LayerShareLink
+from apps.layers.models import LayerInfo
 from apps.layers.services import (
     _ensure_schema_exists,
     _ensure_spatial_index,
@@ -27,6 +27,7 @@ from apps.layers.services import (
     _introspect_table,
     delete_layer,
 )
+from apps.shares.models import ShareLink
 
 LOADTEST_USERNAME = "loadtest_owner"
 LOADTEST_EMAIL = "loadtest-owner@geolayers.invalid"
@@ -96,7 +97,7 @@ class Command(BaseCommand):
             source_filename="loadtest",
             **_introspect_table(schema, table),
         )
-        link = LayerShareLink.objects.create(
+        link = ShareLink.objects.create(
             layer=layer, created_by=user, expires_at=timezone.now() + timedelta(days=1)
         )
         self.stdout.write(json.dumps({
@@ -105,5 +106,6 @@ class Command(BaseCommand):
             "layer_id": str(layer.id),
             "layer_table": table,
             "share_token": link.token,
+            "share_tiles_path": f"/s/{link.token}/{layer.id}",
             "bounds": layer.bounds,
         }))

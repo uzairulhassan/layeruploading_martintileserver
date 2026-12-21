@@ -8,16 +8,17 @@ from apps.core.api_errors import ErrorCode, error_response
 from apps.layers.models import LayerInfo
 from apps.layers.serializers import sort_group_layers
 
-from .models import MapLayer, MapProject, MapShare, MapShareLink
+from .models import MapLayer, MapProject, MapShare
 from .permissions import IsMapOwnerOrSharedWithPermission
 from .serializers import (
     AddMapLayerSerializer,
     MapLayerSerializer,
+    MapLayerUpdateSerializer,
     MapProjectSerializer,
-    MapShareLinkSerializer,
     MapShareSerializer,
     ReorderMapLayersSerializer,
 )
+from .revision import map_revision
 from .stack_order import apply_recommended_stack_order, insert_map_layer_with_stack
 
 
@@ -40,13 +41,18 @@ class MapProjectViewSet(viewsets.ModelViewSet):
     def _accessible_layers(self, user):
         return LayerInfo.objects.filter(Q(owner=user) | Q(shares__shared_with=user)).distinct()
 
+    def _addable_layers(self, map_project):
+        """Layers both the requester and the map owner can see (a map only carries the owner's layers)."""
+        requester = self._accessible_layers(self.request.user).values("id")
+        return self._accessible_layers(map_project.owner).filter(id__in=requester)
+
     def _add_group_layers(self, map_project, group, data):
         """Add every layer of a KML/KMZ group the user can see, polygons at the bottom."""
-        layers = sort_group_layers(self._accessible_layers(self.request.user).filter(group=group))
+        layers = sort_group_layers(self._addable_layers(map_project).filter(group=group))
         if not layers:
             return error_response(
                 self.request,
-                message="You don't have access to this group.",
+                message="This group isn't shared with you and the map owner.",
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
@@ -62,7 +68,7 @@ class MapProjectViewSet(viewsets.ModelViewSet):
                 defaults={
                     "order": start + offset,
                     "visible": data.get("visible", True),
-                    "opacity": data.get("opacity", 1.0),
+                    "opacity": data.get("opacity"),
                     "style_override": data.get("style_override"),
                 },
             )
@@ -93,12 +99,19 @@ class MapProjectViewSet(viewsets.ModelViewSet):
                 code=ErrorCode.PERMISSION_DENIED,
                 status_code=status.HTTP_403_FORBIDDEN,
             )
+        if not self._addable_layers(map_project).filter(id=layer.id).exists():
+            return error_response(
+                request,
+                message="Share this layer with the map owner before adding it to their map.",
+                code=ErrorCode.PERMISSION_DENIED,
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
 
         map_layer = insert_map_layer_with_stack(
             map_project=map_project,
             layer=layer,
             visible=serializer.validated_data.get("visible", True),
-            opacity=serializer.validated_data.get("opacity", 1.0),
+            opacity=serializer.validated_data.get("opacity"),
             style_override=serializer.validated_data.get("style_override"),
             explicit_order=serializer.validated_data.get("order"),
         )
@@ -120,10 +133,9 @@ class MapProjectViewSet(viewsets.ModelViewSet):
             map_layer.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
 
-        for field in ("order", "visible", "opacity", "style_override"):
-            if field in request.data:
-                setattr(map_layer, field, request.data[field])
-        map_layer.save()
+        serializer = MapLayerUpdateSerializer(map_layer, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(MapLayerSerializer(map_layer).data)
 
     @action(detail=True, methods=["post"], url_path="reorder")
@@ -140,6 +152,11 @@ class MapProjectViewSet(viewsets.ModelViewSet):
 
         qs = map_project.map_layers.select_related("layer")
         return Response(MapLayerSerializer(qs, many=True).data)
+
+    @action(detail=True, methods=["get"])
+    def revision(self, request, pk=None):
+        """Cheap change marker the builder polls to pick up edits made elsewhere (share links, other users)."""
+        return Response({"revision": map_revision(self.get_object())})
 
     @action(detail=True, methods=["post"], url_path="apply-recommended-order")
     def apply_recommended_order(self, request, pk=None):
@@ -198,53 +215,6 @@ class MapProjectViewSet(viewsets.ModelViewSet):
             return error_response(
                 request,
                 message="That share doesn't exist.",
-                code=ErrorCode.NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-    @action(detail=True, methods=["get", "post"], url_path="share-links")
-    def share_links(self, request, pk=None):
-        """List or create revocable external share links for this map."""
-        map_project = self.get_object()
-        if map_project.owner_id != request.user.id:
-            return error_response(
-                request,
-                message="Only the owner can manage links.",
-                code=ErrorCode.PERMISSION_DENIED,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-        if request.method == "GET":
-            links = map_project.share_links.all()
-            return Response(
-                MapShareLinkSerializer(links, many=True, context=self.get_serializer_context()).data
-            )
-
-        serializer = MapShareLinkSerializer(
-            data={**request.data, "map": map_project.id},
-            context=self.get_serializer_context(),
-        )
-        serializer.is_valid(raise_exception=True)
-        serializer.save(created_by=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=["delete"], url_path=r"share-links/(?P<link_id>[0-9a-f-]+)")
-    def revoke_share_link(self, request, pk=None, link_id=None):
-        map_project = self.get_object()
-        if map_project.owner_id != request.user.id:
-            return error_response(
-                request,
-                message="Only the owner can manage links.",
-                code=ErrorCode.PERMISSION_DENIED,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-        deleted, _ = MapShareLink.objects.filter(id=link_id, map=map_project).delete()
-        if not deleted:
-            return error_response(
-                request,
-                message="That link doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )

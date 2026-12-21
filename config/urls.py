@@ -5,29 +5,20 @@ from django.urls import include, path, re_path
 from django.views.static import serve
 
 from apps.layers.tile_auth import validate_tile_request
-from apps.layers.tile_proxy import serve_shared_style, serve_shared_tile
 from apps.layers.urls import group_urlpatterns
-from apps.maps.share_proxy import serve_shared_map_style, serve_shared_map_tile
+from apps.shares.urls import public_urlpatterns as share_urlpatterns
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # Style document for the same share token (always Django; Nginx only special-cases .pbf).
-    path("x/<str:token>/style.json", serve_shared_style, name="shared_style"),
-    # Behind Nginx this path is served by Nginx + Martin directly; the view is the no-Nginx fallback.
-    path("x/<str:token>/<int:z>/<int:x>/<int:y>.pbf", serve_shared_tile, name="shared_tile"),
-    # Map composition share (same pattern under /m/).
-    path("m/<str:token>/style.json", serve_shared_map_style, name="shared_map_style"),
-    path(
-        "m/<str:token>/<str:table>/<int:z>/<int:x>/<int:y>.pbf",
-        serve_shared_map_tile,
-        name="shared_map_tile",
-    ),
-    # Nginx auth_request target (blocked publicly by Nginx; see ../geo-infra).
+    # Share links: document + display switches. Tiles under /s/ are served by Nginx + Martin.
+    path("s/", include(share_urlpatterns)),
+    # Nginx auth_request target (blocked publicly by Nginx; see ../geo_infra).
     path("tiles-auth/validate/", validate_tile_request, name="tile_auth_validate"),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/layers/", include("apps.layers.urls")),
     path("api/layer-groups/", include((group_urlpatterns, "layer_groups_api"))),
     path("api/maps/", include("apps.maps.urls")),
+    path("api/share-links/", include("apps.shares.urls")),
     path("", include("apps.core.urls")),
 ]
 

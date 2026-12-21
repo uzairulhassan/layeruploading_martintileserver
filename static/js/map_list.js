@@ -167,32 +167,21 @@ document.getElementById("delete-confirm").addEventListener("click", async () => 
   }
 });
 
-function openRevokeLinkModal(mapId, linkId) {
-  document.getElementById("revoke-link-map-id").value = mapId;
-  document.getElementById("revoke-link-id").value = linkId;
-  Auth.openModal("revoke-link-modal");
-}
-
-function renderShareList(map) {
-  ShareUi.renderPeopleList(map?.shares || [], {
-    onRemove: async (userId) => {
-      const mapId = document.getElementById("share-map-id").value;
-      try {
-        const res = await Auth.apiFetch(`/api/maps/${mapId}/unshare/`, {
-          method: "POST",
-          body: { user_id: userId },
-        });
-        if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
-        }
-        await loadMaps();
-        renderShareList(findMap(mapId));
-        Toast.success("Access removed.");
-      } catch (err) {
-        Toast.error(err.message || "Couldn't remove access.");
-      }
-    },
-  });
+async function removeMapShare(mapId, userId) {
+  try {
+    const res = await Auth.apiFetch(`/api/maps/${mapId}/unshare/`, {
+      method: "POST",
+      body: { user_id: userId },
+    });
+    if (!res.ok) {
+      throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
+    }
+    await loadMaps();
+    ShareUi.renderPeople(findMap(mapId)?.shares);
+    Toast.success("Access removed.");
+  } catch (err) {
+    Toast.error(err.message || "Couldn't remove access.");
+  }
 }
 
 function openShareModal(map) {
@@ -200,36 +189,22 @@ function openShareModal(map) {
     Toast.error("Only the map owner can share this map.");
     return;
   }
-  document.getElementById("share-map-id").value = map.id;
-  ShareUi.prepareOpen({
-    subtitleEl: document.getElementById("share-map-sub"),
-    subtitle: map.name
-      ? `Sharing "${map.name}"`
-      : "Invite people or create a link",
+  ShareUi.open({
+    id: map.id,
+    name: map.name,
+    shares: map.shares,
+    onRemovePerson: (userId) => removeMapShare(map.id, userId),
   });
-  renderShareList(map);
-  ShareUi.loadShareLinks({
-    listUrl: `/api/maps/${map.id}/share-links/`,
-    includeLayerCount: true,
-    onRevoke: (linkId) => openRevokeLinkModal(map.id, linkId),
-  });
-  Auth.openModal("share-modal");
 }
 
 ShareUi.bindModal({
-  includeLayerCount: true,
-  getResourceId: () => document.getElementById("share-map-id")?.value,
-  getRevokeResourceId: () => document.getElementById("revoke-link-map-id")?.value,
+  kind: "map",
   shareUrl: (id) => `/api/maps/${id}/share/`,
-  shareLinksUrl: (id) => `/api/maps/${id}/share-links/`,
-  revokeUrl: (id, linkId) => `/api/maps/${id}/share-links/${linkId}/`,
   shareSuccess: "Map shared.",
   shareError: "Couldn't share map.",
-  onRevoke: (mapId, linkId) => openRevokeLinkModal(mapId, linkId),
-  afterPeopleChange: async () => {
-    const mapId = document.getElementById("share-map-id").value;
+  afterPeopleChange: async (mapId) => {
     await loadMaps();
-    renderShareList(findMap(mapId));
+    ShareUi.renderPeople(findMap(mapId)?.shares);
   },
 });
 

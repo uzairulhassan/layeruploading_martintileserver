@@ -1,9 +1,9 @@
 """Build Mapbox Style Spec paint/layout for GeoLayers layers.
 
 Single source of truth for:
-* Layer URL ``/x/<token>/style.json``
-* Map URL ``/m/<token>/style.json``
+* Share links ``/s/<token>`` (``apps.shares.style``)
 * In-app map builder via ``MapLayerSerializer.style_layers``
+* The style modal's live preview
 
 Style JSON (backward compatible)::
 
@@ -54,8 +54,6 @@ Professional defaults (any layer, not dataset-specific):
 """
 from __future__ import annotations
 
-import math
-
 from .models import LayerInfo
 
 # Label fonts depend on which glyph server renders the style. A fontstack must exist
@@ -67,7 +65,6 @@ MAPLIBRE_LABEL_FONT = ["Noto Sans Regular"]
 MAPBOX_LABEL_FONT = ["Open Sans Regular", "Arial Unicode MS Regular"]
 _DEFAULT_COLOR = "#0F2D53"
 _DEFAULT_STROKE = "#0a2140"
-_SOURCE_ID = "geolayers"
 
 # Labels are available from city overview; collision + small size keep them tidy.
 _LABEL_MINZOOM = 9
@@ -617,6 +614,47 @@ def build_style_legend(
     return {"title": (title or "").strip(), "sections": groups}
 
 
+# Role of each drawn layer. Viewers toggle visibility by role, never by id suffix.
+ROLE_FEATURE = "feature"  # line, fill, plain circle markers
+ROLE_OUTLINE = "outline"  # polygon outline
+ROLE_MARKER_DOT = "marker-dot"  # zoomed-out dot before an icon fades in
+ROLE_MARKER_ICON = "marker-icon"  # the icon itself
+ROLE_MARKER_PLAIN = "marker-plain"  # plain dot used instead of icons when icons are off
+ROLE_LABEL = "label"
+
+DEFAULT_DISPLAY = {"visible": True, "show_labels": True, "show_icons": True}
+
+
+def role_visible(role: str, display: dict) -> bool:
+    """Visibility rule shared with GeoTrak Maps (``layerState.js``) and the map builder."""
+    if not display.get("visible", True):
+        return False
+    if role == ROLE_LABEL:
+        return bool(display.get("show_labels", True))
+    if role in (ROLE_MARKER_DOT, ROLE_MARKER_ICON):
+        return bool(display.get("show_icons", True))
+    if role == ROLE_MARKER_PLAIN:
+        return not display.get("show_icons", True)
+    return True
+
+
+def effective_opacity(opacity, style: dict | None) -> float:
+    """The opacity a layer is drawn at: ``opacity`` when set, else the style's own (default 1)."""
+    if opacity is not None:
+        return float(opacity)
+    value = (style or {}).get("opacity")
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 1.0
+
+
+def layer_capabilities(layer: LayerInfo, style: dict, label_config: dict) -> dict:
+    """What a viewer can switch on this layer."""
+    is_point = layer.geometry_type in (LayerInfo.GeometryType.POINT, LayerInfo.GeometryType.MULTIPOINT)
+    return {
+        "has_labels": bool((label_config.get("field") or "").strip()),
+        "has_icons": is_point and _uses_point_icons(style),
+    }
+
+
 def build_layer_paint_layers(
     *,
     layer: LayerInfo,
@@ -624,7 +662,7 @@ def build_layer_paint_layers(
     style: dict | None = None,
     label_config: dict | None = None,
     opacity: float | None = None,
-    visibility: str = "visible",
+    display: dict | None = None,
     id_prefix: str | None = None,
     replace_style: bool = False,
     replace_label_config: bool = False,
@@ -632,16 +670,18 @@ def build_layer_paint_layers(
 ) -> tuple[list[dict], bool, list[str]]:
     """Return ``(style_layers, needs_glyphs, required_icons)``.
 
-    ``style`` / ``label_config`` default to the layer's saved values. Callers may
-    pass a merged style (e.g. map ``style_override``) or a map-level opacity.
-    ``id_prefix`` defaults to the PostGIS table name (share links); the in-app map
-    builder passes ``layer-<map_layer_id>``.
+    ``style`` / ``label_config`` default to the layer's saved values; callers may pass
+    a map ``style_override`` (merged) or a map-level ``opacity`` (``None`` = the layer's
+    own style opacity). ``display`` holds ``visible`` / ``show_labels`` / ``show_icons``.
 
-    Style modal live preview passes ``replace_style`` / ``replace_label_config`` so
-    the draft form fully replaces saved paint (merge would keep stale colorBy etc.).
+    Every drawn layer carries ``metadata`` with ``geolayers:layer_id`` and
+    ``geolayers:role``, so viewers can switch a layer, its labels or its icons
+    without guessing from ids. Point layers with icons always include both the
+    icon pair and a plain dot; ``display`` decides which is visible.
 
-    ``label_font`` defaults to ``MAPLIBRE_LABEL_FONT`` (share styles with
-    ``MAPLIBRE_GLYPHS``); Mapbox clients pass ``MAPBOX_LABEL_FONT``.
+    ``id_prefix`` defaults to the PostGIS table name. The style modal preview passes
+    ``replace_style`` / ``replace_label_config`` so a draft fully replaces saved paint.
+    ``label_font`` defaults to ``MAPLIBRE_LABEL_FONT``; Mapbox clients pass ``MAPBOX_LABEL_FONT``.
     """
     if replace_style:
         style = dict(style or {})
@@ -651,6 +691,7 @@ def build_layer_paint_layers(
         label_config = dict(label_config or {})
     else:
         label_config = label_config if label_config is not None else (layer.label_config or {})
+    display = {**DEFAULT_DISPLAY, **(display or {})}
     table = layer.table_name
     prefix = id_prefix or table
     geom = layer.geometry_type or ""
@@ -658,7 +699,7 @@ def build_layer_paint_layers(
     color = _normalize_hex(style.get("color"), _DEFAULT_COLOR)
     stroke_color = _normalize_hex(style.get("strokeColor"), _DEFAULT_STROKE)
     stroke_width = style.get("strokeWidth")
-    # Map-level opacity wins when provided. KML source colours already include alpha,
+    # Map-level opacity wins when set. KML source colours already include alpha,
     # so skip layer opacity on top of them unless the map sets opacity explicitly.
     if opacity is not None:
         layer_opacity = opacity
@@ -671,10 +712,36 @@ def build_layer_paint_layers(
 
     fill_color = _color_expression(style, fallback=color, kml_column="kml_color")
     outline_color = _color_expression(style, fallback=stroke_color, kml_column="kml_stroke")
-    layout = {"visibility": visibility}
     layers: list[dict] = []
     required_icons: list[str] = []
     line_density = density["line_scale"]
+
+    def add(role: str, suffix: str, spec: dict):
+        spec = {"id": f"{prefix}-{suffix}", "source": source_id, "source-layer": table, **spec}
+        spec["layout"] = {"visibility": "visible" if role_visible(role, display) else "none", **spec.get("layout", {})}
+        spec["metadata"] = {"geolayers:layer_id": str(layer.id), "geolayers:role": role}
+        layers.append(spec)
+
+    def plain_circle(role: str, suffix: str):
+        add(
+            role,
+            suffix,
+            {
+                "type": "circle",
+                "paint": {
+                    "circle-color": fill_color,
+                    "circle-radius": _scale_paint_expr(density["circle_radius"], _marker_size_scale(style)),
+                    # White ring keeps categorical colours readable on any basemap.
+                    "circle-stroke-color": "#ffffff",
+                    "circle-stroke-width": stroke_width if stroke_width is not None else 1.25,
+                    "circle-opacity": _point_opacity_paint(layer_opacity, density),
+                    "circle-stroke-opacity": 1,
+                },
+            },
+        )
+
+    def line_layout() -> dict:
+        return {"line-cap": "round", "line-join": "round"}
 
     if geom in (LayerInfo.GeometryType.POINT, LayerInfo.GeometryType.MULTIPOINT):
         if _uses_point_icons(style):
@@ -683,14 +750,12 @@ def build_layer_paint_layers(
             fade_start = icon_zoom - _ICON_FADE_ZOOMS
             # Zoomed out: a small dot in the icon's colour. ``maxzoom`` drops it once
             # the icon has fully faded in.
-            layers.append(
+            add(
+                ROLE_MARKER_DOT,
+                "dot",
                 {
-                    "id": f"{prefix}-dot",
                     "type": "circle",
-                    "source": source_id,
-                    "source-layer": table,
                     "maxzoom": icon_zoom,
-                    "layout": layout,
                     "paint": {
                         "circle-color": fill_color,
                         "circle-radius": _zoom_interpolate(*_DOT_RADIUS_CURVE),
@@ -699,18 +764,16 @@ def build_layer_paint_layers(
                         "circle-opacity": _dot_opacity_paint(layer_opacity, density),
                         "circle-stroke-opacity": _zoom_interpolate(fade_start, 1, icon_zoom, 0),
                     },
-                }
+                },
             )
             # Zoomed in: the real icon, crossfading in over the dot.
-            layers.append(
+            add(
+                ROLE_MARKER_ICON,
+                "symbol",
                 {
-                    "id": f"{prefix}-symbol",
                     "type": "symbol",
-                    "source": source_id,
-                    "source-layer": table,
                     "minzoom": fade_start,
                     "layout": {
-                        **layout,
                         "icon-image": _icon_image_expression(style),
                         "icon-size": _icon_size_expression(style, _icon_size_curve(icon_zoom)),
                         "icon-allow-overlap": True,
@@ -723,112 +786,68 @@ def build_layer_paint_layers(
                         "icon-halo-width": _zoom_interpolate(fade_start, 0.8, icon_zoom + 2, 1.4),
                         "icon-halo-blur": 0.35,
                     },
-                }
-            )
-        else:
-            point_opacity = _point_opacity_paint(layer_opacity, density)
-            circle_radius = _scale_paint_expr(density["circle_radius"], _marker_size_scale(style))
-            layers.append(
-                {
-                    "id": f"{prefix}-circle",
-                    "type": "circle",
-                    "source": source_id,
-                    "source-layer": table,
-                    "layout": layout,
-                    "paint": {
-                        "circle-color": fill_color,
-                        "circle-radius": circle_radius,
-                        # White ring keeps categorical colours readable on any basemap.
-                        "circle-stroke-color": "#ffffff",
-                        "circle-stroke-width": stroke_width if stroke_width is not None else 1.25,
-                        "circle-opacity": point_opacity,
-                        "circle-stroke-opacity": 1,
-                    },
-                }
-            )
-    elif geom in (LayerInfo.GeometryType.LINESTRING, LayerInfo.GeometryType.MULTILINESTRING):
-        line_opacity = (
-            layer_opacity if layer_opacity is not None else density["line_opacity"]
-        )
-        base_width = _feature_width(style, stroke_width if stroke_width is not None else 2)
-        layers.append(
-            {
-                "id": f"{prefix}-line",
-                "type": "line",
-                "source": source_id,
-                "source-layer": table,
-                "layout": {
-                    **layout,
-                    "line-cap": "round",
-                    "line-join": "round",
                 },
+            )
+            # Icons switched off: the same points as plain dots at every zoom.
+            plain_circle(ROLE_MARKER_PLAIN, "plain")
+        else:
+            plain_circle(ROLE_FEATURE, "circle")
+    elif geom in (LayerInfo.GeometryType.LINESTRING, LayerInfo.GeometryType.MULTILINESTRING):
+        line_opacity = layer_opacity if layer_opacity is not None else density["line_opacity"]
+        base_width = _feature_width(style, stroke_width if stroke_width is not None else 2)
+        add(
+            ROLE_FEATURE,
+            "line",
+            {
+                "type": "line",
+                "layout": line_layout(),
                 "paint": {
                     "line-color": fill_color,
-                    "line-width": _zoom_scaled_line_width(
-                        base_width, density_scale=line_density
-                    ),
+                    "line-width": _zoom_scaled_line_width(base_width, density_scale=line_density),
                     "line-opacity": line_opacity,
                 },
-            }
+            },
         )
     else:
-        layers.append(
+        add(
+            ROLE_FEATURE,
+            "fill",
             {
-                "id": f"{prefix}-fill",
                 "type": "fill",
-                "source": source_id,
-                "source-layer": table,
-                "layout": layout,
                 "paint": {
                     "fill-color": fill_color,
                     "fill-opacity": layer_opacity if layer_opacity is not None else 0.45,
                 },
-            }
+            },
         )
         outline_base = _feature_width(style, stroke_width if stroke_width is not None else 1)
-        layers.append(
+        add(
+            ROLE_OUTLINE,
+            "outline",
             {
-                "id": f"{prefix}-outline",
                 "type": "line",
-                "source": source_id,
-                "source-layer": table,
-                "layout": {
-                    **layout,
-                    "line-cap": "round",
-                    "line-join": "round",
-                },
+                "layout": line_layout(),
                 "paint": {
                     "line-color": outline_color,
-                    "line-width": _zoom_scaled_line_width(
-                        outline_base, density_scale=line_density
-                    ),
+                    "line-width": _zoom_scaled_line_width(outline_base, density_scale=line_density),
                     "line-opacity": 0.85,
                 },
-            }
+            },
         )
         if geom in (LayerInfo.GeometryType.GEOMETRY, ""):
             fallback_width = stroke_width if stroke_width is not None else 2
-            layers.append(
+            add(
+                ROLE_FEATURE,
+                "line-fallback",
                 {
-                    "id": f"{prefix}-line-fallback",
                     "type": "line",
-                    "source": source_id,
-                    "source-layer": table,
-                    "layout": {
-                        **layout,
-                        "line-cap": "round",
-                        "line-join": "round",
-                    },
+                    "layout": line_layout(),
                     "paint": {
                         "line-color": fill_color,
-                        "line-width": _zoom_scaled_line_width(
-                            fallback_width, density_scale=line_density
-                        ),
-                        "line-opacity": layer_opacity
-                        if layer_opacity is not None
-                        else density["line_opacity"],
+                        "line-width": _zoom_scaled_line_width(fallback_width, density_scale=line_density),
+                        "line-opacity": layer_opacity if layer_opacity is not None else density["line_opacity"],
                     },
-                }
+                },
             )
 
     label_field = (label_config.get("field") or "").strip()
@@ -836,10 +855,7 @@ def build_layer_paint_layers(
     if label_field:
         font = list(label_font or MAPLIBRE_LABEL_FONT)
         is_point = geom in (LayerInfo.GeometryType.POINT, LayerInfo.GeometryType.MULTIPOINT)
-        is_line = geom in (
-            LayerInfo.GeometryType.LINESTRING,
-            LayerInfo.GeometryType.MULTILINESTRING,
-        )
+        is_line = geom in (LayerInfo.GeometryType.LINESTRING, LayerInfo.GeometryType.MULTILINESTRING)
         label_minzoom = density["label_minzoom"]
         if is_point:
             label_icon_zoom = density["icon_zoom"] if required_icons else None
@@ -853,135 +869,24 @@ def build_layer_paint_layers(
                 icon_zoom=label_icon_zoom,
             )
         elif is_line:
-            label_layout = _line_label_layout(
-                label_field=label_field,
-                label_config=label_config,
-                label_font=font,
-            )
+            label_layout = _line_label_layout(label_field=label_field, label_config=label_config, label_font=font)
         else:
-            label_layout = _fill_label_layout(
-                label_field=label_field,
-                label_config=label_config,
-                label_font=font,
-            )
-        layers.append(
+            label_layout = _fill_label_layout(label_field=label_field, label_config=label_config, label_font=font)
+        add(
+            ROLE_LABEL,
+            "label",
             {
-                "id": f"{prefix}-label",
                 "type": "symbol",
-                "source": source_id,
-                "source-layer": table,
                 "minzoom": label_minzoom,
-                "layout": {
-                    **layout,
-                    **label_layout,
-                },
+                "layout": label_layout,
                 "paint": {
                     "text-color": label_config.get("color") or _DEFAULT_COLOR,
                     "text-halo-color": "#ffffff",
-                    "text-halo-width": [
-                        "interpolate",
-                        ["linear"],
-                        ["zoom"],
-                        9,
-                        1.1,
-                        14,
-                        1.5,
-                        17,
-                        1.75,
-                    ],
+                    "text-halo-width": _zoom_interpolate(9, 1.1, 14, 1.5, 17, 1.75),
                     "text-halo-blur": 0.25,
-                    "text-opacity": [
-                        "interpolate",
-                        ["linear"],
-                        ["zoom"],
-                        9,
-                        0.88,
-                        12,
-                        0.95,
-                        15,
-                        1,
-                    ],
+                    "text-opacity": _zoom_interpolate(9, 0.88, 12, 0.95, 15, 1),
                 },
-            }
+            },
         )
 
     return layers, needs_glyphs, required_icons
-
-
-def viewport_from_bounds(bounds: object) -> dict | None:
-    """Derive MapLibre ``center`` / ``zoom`` plus normalized bounds from layer extents."""
-    if not isinstance(bounds, (list, tuple)) or len(bounds) != 4:
-        return None
-    try:
-        minx, miny, maxx, maxy = (float(v) for v in bounds)
-    except (TypeError, ValueError):
-        return None
-    if not all(math.isfinite(v) for v in (minx, miny, maxx, maxy)):
-        return None
-    if maxx <= minx or maxy <= miny:
-        return None
-    center_lng = (minx + maxx) / 2.0
-    center_lat = (miny + maxy) / 2.0
-    lng_span = max(maxx - minx, 1e-6)
-    lat_span = max(maxy - miny, 1e-6)
-    # Rough web-mercator zoom from the larger geographic span.
-    zoom = math.floor(math.log2(360.0 / max(lng_span, lat_span * 1.25)))
-    zoom = float(max(1, min(14, zoom)))
-    return {
-        "center": [round(center_lng, 6), round(center_lat, 6)],
-        "zoom": zoom,
-        "bounds": [minx, miny, maxx, maxy],
-    }
-
-
-def build_share_style(*, layer: LayerInfo, tiles_url: str) -> dict:
-    """Return a Mapbox Style Spec v8 document for a single shared ``layer``.
-
-    ``tiles_url`` must be an absolute XYZ template ending in ``{z}/{x}/{y}.pbf``
-    for this share token. Style is read live from the layer so edits propagate
-    without recreating the share link. When ``layer.bounds`` is known, ``center``,
-    ``zoom``, and ``metadata.geolayers:bounds`` are set so viewers can fit the layer.
-    """
-    paint_layers, needs_glyphs, required_icons = build_layer_paint_layers(
-        layer=layer, source_id=_SOURCE_ID
-    )
-    style = layer.style or {}
-    label_config = layer.label_config or {}
-    table = layer.table_name
-    geom = layer.geometry_type or ""
-
-    legend = build_style_legend(
-        style, title=layer.name, geometry_type=layer.geometry_type or ""
-    )
-    metadata = {
-        "geolayers:source_layer": table,
-        "geolayers:geometry_type": geom,
-        "geolayers:style": style,
-        "geolayers:label_config": label_config,
-        "geolayers:attribute_schema": layer.attribute_schema or [],
-        "geolayers:required_icons": required_icons,
-        "geolayers:legend": [legend] if legend else [],
-        "geolayers:kind": "layer",
-    }
-    doc: dict = {
-        "version": 8,
-        "name": layer.name,
-        "metadata": metadata,
-        "sources": {
-            _SOURCE_ID: {
-                "type": "vector",
-                "tiles": [tiles_url],
-                "minzoom": 0,
-                "maxzoom": 22,
-            }
-        },
-        "layers": paint_layers,
-    }
-    viewport = viewport_from_bounds(layer.bounds)
-    if viewport:
-        doc["center"] = viewport["center"]
-        doc["zoom"] = viewport["zoom"]
-        metadata["geolayers:bounds"] = viewport["bounds"]
-    if needs_glyphs:
-        doc["glyphs"] = MAPLIBRE_GLYPHS
-    return doc

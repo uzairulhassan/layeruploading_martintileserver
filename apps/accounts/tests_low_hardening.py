@@ -10,9 +10,10 @@ from PIL import Image
 from rest_framework import serializers
 from rest_framework.test import APIClient
 
-from apps.layers.models import LayerInfo, LayerShareLink
-from apps.layers.share_policy import validate_share_expires_at
+from apps.layers.models import LayerInfo
 from apps.layers.tile_auth import validate_tile_request
+from apps.shares.models import ShareLink
+from apps.shares.policy import validate_share_expires_at
 
 User = get_user_model()
 
@@ -97,13 +98,13 @@ class TileAuthSecretTests(TestCase):
             table_name="layer_" + ("a" * 32),
             geometry_type="Polygon",
         )
-        self.link = LayerShareLink.objects.create(layer=self.layer, created_by=owner)
+        self.link = ShareLink.objects.create(layer=self.layer, created_by=owner)
         self.factory = RequestFactory()
 
     def test_debug_allows_empty_secret(self):
         request = self.factory.get(
             "/tiles-auth/validate/",
-            HTTP_X_ORIGINAL_URI=f"/x/{self.link.token}/1/1/1.pbf",
+            HTTP_X_ORIGINAL_URI=f"/s/{self.link.token}/{self.layer.id}/1/1/1.pbf",
         )
         self.assertEqual(validate_tile_request(request).status_code, 204)
 
@@ -111,6 +112,6 @@ class TileAuthSecretTests(TestCase):
     def test_non_debug_rejects_empty_secret_at_request(self):
         request = self.factory.get(
             "/tiles-auth/validate/",
-            HTTP_X_ORIGINAL_URI=f"/x/{self.link.token}/1/1/1.pbf",
+            HTTP_X_ORIGINAL_URI=f"/s/{self.link.token}/{self.layer.id}/1/1/1.pbf",
         )
         self.assertEqual(validate_tile_request(request).status_code, 403)

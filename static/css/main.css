@@ -2894,6 +2894,79 @@ li.person-row {
   flex-shrink: 0;
 }
 
+.external-link-name {
+  margin: -4px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.external-pill svg {
+  width: 12px;
+  height: 12px;
+}
+
+.external-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 0.75rem;
+}
+
+.external-key-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.external-key-copy code {
+  font-family: var(--font-mono);
+}
+
+.external-key-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.external-key.is-revealed {
+  padding: 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+}
+
+.share-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 12px;
+  cursor: pointer;
+}
+
+.share-check input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+
+.share-check-title {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.share-check-desc {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
 /* Profile and security */
 .account-page,
 .security-page {
@@ -3728,6 +3801,53 @@ html[data-mode="dark"] .layers-tab.is-active {
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
+}
+
+.layer-chips {
+  grid-column: 3 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.layer-chip {
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.layer-chip.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.layer-chip:disabled {
+  cursor: default;
+}
+
+.layer-unavailable {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.layer-control-row.is-unavailable .layer-name {
+  color: var(--ink-3);
+  text-decoration: line-through;
 }
 
 .layer-opacity-slider::-webkit-slider-runnable-track {

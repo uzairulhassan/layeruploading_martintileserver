@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.layers",
     "apps.maps",
+    "apps.shares",
     "apps.core",
 ]
 
@@ -260,8 +261,6 @@ MAPBOX_ACCESS_TOKEN = env("MAPBOX_ACCESS_TOKEN", default="")
 TILES_PUBLIC_URL = env("TILES_PUBLIC_URL", default="/tiles")
 # Single Martin function source that serves every layer via ?layer=<table> (migration layers.0003).
 MARTIN_LAYER_FUNCTION = env("MARTIN_LAYER_FUNCTION", default="geolayers_tile")
-# Django -> Martin inside the geo_shared Docker network (used by the share-link tile proxy).
-MARTIN_INTERNAL_URL = env("MARTIN_INTERNAL_URL", default="http://martin:3000")
 # Nginx sends this in X-Tile-Auth-Secret on every tile auth subrequest.
 # It must match GEOLAYERS_TILE_AUTH_SHARED_SECRET in ../geo-infra/.env.
 TILE_AUTH_SHARED_SECRET = env("TILE_AUTH_SHARED_SECRET", default="")
@@ -273,6 +272,10 @@ if not DEBUG and not TILE_AUTH_SHARED_SECRET:
 
 # Share links remain capability URLs; cap finite expiries (null = never expires, still revocable).
 SHARE_LINK_MAX_TTL_DAYS = env.int("SHARE_LINK_MAX_TTL_DAYS", default=365)
+# Public origin for copied share links, e.g. "https://maps.example.com" (blank = the request host).
+SHARE_PUBLIC_BASE_URL = env("SHARE_PUBLIC_BASE_URL", default="")
+# Saved display changes per share link per minute (edit key holders).
+SHARE_EDIT_RATE_PER_MINUTE = env.int("SHARE_EDIT_RATE_PER_MINUTE", default=120)
 
 OGR2OGR_PATH = env("OGR2OGR_PATH", default="ogr2ogr")
 

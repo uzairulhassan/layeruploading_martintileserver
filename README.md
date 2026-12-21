@@ -17,13 +17,14 @@ Martin instance in `../geo_infra` (function source `geolayers_tile`).
 ```
 apps/
   accounts/  User, roles, session + JWT auth
-  layers/    Upload pipeline, LayerInfo, tile auth, external share links
+  layers/    Upload pipeline, LayerInfo, tile auth, paint builder
   maps/      Saved map compositions
+  shares/    Share links (/s/<token>): document, display switches, edit keys
   core/      Template pages (dashboard, layers, maps)
 ```
 
 Upload flow: `.zip` shapefile to `ogr2ogr` to `layers_data.layer_<uuid>` to
-Martin `geolayers_tile?layer=` to Mapbox GL / external share link `/x/<token>/...`.
+Martin `geolayers_tile?layer=` to Mapbox GL / share link `/s/<token>`.
 
 **KML / KMZ:** one file can mix points, lines and polygons, so it becomes a
 `LayerGroup` with one layer (and table) per geometry type present
@@ -34,9 +35,21 @@ common KML style with `useSourceColors: true`, and users can restyle it.
 `POST /api/maps/<id>/layers/ {"group": ...}` adds all of its layers. Needs GDAL's
 LIBKML driver (`ogrinfo --formats | grep LIBKML`).
 
-**Map URL / Layer URL:** owners create revocable links.
-Layer URL to `/x/<token>/style.json`. Map URL to `/m/<token>/style.json`
-(visible layers of the composition, live). Styles stay live; revoke / expiry / block apply immediately.
+**Share links:** one revocable link type for a layer or a map, `/s/<token>`
+(`apps/shares`). It returns a MapLibre style document whose metadata lists
+every layer with its switches (`visible`, `show_labels`, `show_icons`, `opacity`) and
+what can be switched. Tiles are `/s/<token>/<layer_id>/{z}/{x}/{y}.pbf`. Styles stay live;
+revoke / expiry / block apply on the next request.
+
+A link can carry an **edit key** (`glk_…`, stored hashed, shown once). Apps holding it can
+`PATCH /s/<token>/display` with header `X-GeoLayers-Edit-Key`: a map link saves the switches
+to the map itself (`MapLayer`), a layer link saves labels / icons on the link. Every change
+is recorded in `ShareLinkChange` (admin). Owners manage links at `/api/share-links/`.
+
+A map link shows the map owner's own layers, plus layers shared with the owner whose
+owner ticked **Allow in their share links** (`LayerShare.allow_public_maps`). Unsharing a
+layer removes it from the owner's map links at once. GeoTrak Maps
+(`../geotrak-maps-component`) is the matching viewer.
 
 ## Running with Docker (shared infrastructure)
 
@@ -58,8 +71,8 @@ Local live-reload: `docker compose up -d --build` (bind-mounts source).
 | --- | --- |
 | App | http://&lt;host&gt;:8081 |
 | Map builder tiles | http://&lt;host&gt;:8081/tiles/geolayers_tile/{z}/{x}/{y}?layer=layer_&lt;hex&gt; |
-| Layer URL | http://&lt;host&gt;:8081/x/&lt;token&gt;/style.json |
-| Map URL | http://&lt;host&gt;:8081/m/&lt;token&gt;/style.json |
+| Share link | http://&lt;host&gt;:8081/s/&lt;token&gt; |
+| Share link tiles | http://&lt;host&gt;:8081/s/&lt;token&gt;/&lt;layer_id&gt;/{z}/{x}/{y}.pbf |
 
 `DATABASE_URL` password must equal `GEOLAYERS_DB_PASSWORD` in `geo_infra/.env`.
 `TILE_AUTH_SHARED_SECRET` must equal `GEOLAYERS_TILE_AUTH_SHARED_SECRET` in `geo_infra/.env`.
@@ -78,9 +91,10 @@ Local live-reload: `docker compose up -d --build` (bind-mounts source).
 | `DATABASE_URL` | `postgis://geolayers_user:...@postgis:5432/geolayers` |
 | `MAPBOX_ACCESS_TOKEN` | Mapbox GL basemap |
 | `TILES_PUBLIC_URL` | Browser tiles base (default `/tiles`) |
-| `MARTIN_INTERNAL_URL` | Django to Martin on `geo_shared` |
 | `TILE_AUTH_SHARED_SECRET` | Nginx auth_request secret (required when `DEBUG=False`) |
 | `SHARE_LINK_MAX_TTL_DAYS` | Max days ahead for finite share-link expiry (default 365) |
+| `SHARE_PUBLIC_BASE_URL` | Origin for copied share links, e.g. `https://maps.example.com` (blank = request host) |
+| `SHARE_EDIT_RATE_PER_MINUTE` | Saved display changes per share link per minute (default 120) |
 | `USE_TLS` | `True` once HTTPS terminates in front of `:8081` (Secure cookies + HSTS) |
 | `THROTTLE_AUTH_*` / `AUTH_LOGIN_LOCKOUT_*` | Login/register abuse controls |
 | `ALLOW_PUBLIC_SIGNUP` | `True` opens `/signup/` + `/api/auth/register/`; `False` keeps them closed |

@@ -2,9 +2,6 @@ import uuid
 
 from django.conf import settings
 from django.db import models
-from django.utils import timezone
-
-from .share_policy import generate_share_token
 
 
 class LayerGroup(models.Model):
@@ -118,6 +115,10 @@ class LayerShare(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="layer_shares_granted"
     )
     permission = models.CharField(max_length=10, choices=Permission.choices, default=Permission.VIEW)
+    allow_public_maps = models.BooleanField(
+        default=False,
+        help_text="Let this user publish the layer in their maps' public share links.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -125,57 +126,3 @@ class LayerShare(models.Model):
 
     def __str__(self):
         return f"{self.layer.name} -> {self.shared_with} ({self.permission})"
-
-
-class LayerShareLink(models.Model):
-    """Revocable public share link for one layer (no account required).
-
-    Primary link: ``/x/<token>/style.json`` (paint + labels, live from LayerInfo).
-    Tiles for the same token: ``/x/<token>/{z}/{x}/{y}.pbf``.
-    ``expires_at`` may be null (never expires; still revocable / blockable).
-    """
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    layer = models.ForeignKey(LayerInfo, on_delete=models.CASCADE, related_name="share_links")
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="layer_share_links"
-    )
-    token = models.CharField(max_length=64, unique=True, editable=False, default=generate_share_token)
-    expires_at = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="Leave blank for a link that never expires (still revocable).",
-    )
-    is_blocked = models.BooleanField(default=False, help_text="Admins can block a link without deleting it.")
-    created_at = models.DateTimeField(auto_now_add=True)
-    last_used_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.layer.name} link ({self.token[:8]}...)"
-
-    @property
-    def is_expired(self) -> bool:
-        if self.expires_at is None:
-            return False
-        return timezone.now() >= self.expires_at
-
-
-class LayerShareLinkUsage(models.Model):
-    """Per-day tile request counter for one share link (one upsert per tile)."""
-
-    link = models.ForeignKey(LayerShareLink, on_delete=models.CASCADE, related_name="usage")
-    date = models.DateField()
-    request_count = models.PositiveBigIntegerField(default=0)
-    last_request_at = models.DateTimeField()
-
-    class Meta:
-        ordering = ["-date"]
-        constraints = [
-            models.UniqueConstraint(fields=["link", "date"], name="layer_share_link_usage_unique"),
-        ]
-
-    def __str__(self):
-        return f"{self.link} {self.date}: {self.request_count}"

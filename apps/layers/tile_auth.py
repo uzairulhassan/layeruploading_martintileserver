@@ -1,17 +1,15 @@
-"""Tile authorization for the shared Nginx (``auth_request``) and the dev-only Django proxy.
+"""Tile authorization for the shared Nginx (``auth_request``).
 
-Nginx on :8081 sends a subrequest to ``validate_tile_request`` for these tile URLs:
+Nginx on :8081 asks ``validate_tile_request`` before serving these tile URLs:
 
-* ``/tiles/geolayers_tile/{z}/{x}/{y}?layer=layer_<hex>``  - the app's own map builder.
-  Allowed for the layer owner, users it is shared with, and superusers. They are
-  identified by the Django session cookie or a ``Bearer`` JWT.
-* ``/x/<token>/{z}/{x}/{y}.pbf``  - Layer URL tiles (``LayerShareLink``).
-  Companion Layer URL document: ``/x/<token>/style.json`` (Django, not auth_request).
-* ``/m/<token>/<table>/{z}/{x}/{y}.pbf``  - Map URL tiles (``MapShareLink``);
-  ``table`` must currently be on that map **and visible**. Companion: ``/m/<token>/style.json``.
+* ``/tiles/geolayers_tile/{z}/{x}/{y}?layer=layer_<hex>``: the in-app map builder.
+  Allowed for the layer owner, users it is shared with, users with an in-app
+  share of a map that still carries it, and superusers (session or Bearer JWT).
+* ``/s/<token>/<layer_id>/{z}/{x}/{y}.pbf``: share link tiles. The layer must be
+  the link's layer, or a layer the link's map currently publishes.
 
 On success Django returns 204 plus ``X-Tile-Layer: <table>``, and Nginx proxies
-to Martin with *that* table. The client's own ``?layer=`` is never trusted.
+to Martin with *that* table. The client never names a table for share tiles.
 Refusals return 401/403 with ``X-Tile-Deny-Reason``, which Nginx turns into
 404 / 410 / 403 for share links.
 """
@@ -19,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
@@ -28,29 +27,21 @@ from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from apps.maps.share_auth import (
-    MAP_SHARE_TILE_RE,
-    check_map_share_link,
-    map_share_allows_table,
-)
+from apps.maps.access import publishable_map_layers, user_sees_layer_through_map_share
+from apps.shares.models import ShareLink
+from apps.shares.policy import check_link_status, record_usage
 
-from .models import LayerInfo, LayerShare, LayerShareLink
-from .share_policy import check_link_status, record_share_link_usage
+from .models import LayerInfo, LayerShare
 
 logger = logging.getLogger(__name__)
 
-# Keep in sync with geo-infra/nginx/templates/geolayers.conf.template
-SHARE_TILE_RE = re.compile(r"^/x/(?P<token>[A-Za-z0-9_-]+)/\d+/\d+/\d+\.pbf$")
+# Keep in sync with geo_infra/nginx/templates/geolayers.conf.template
+SHARE_TILE_RE = re.compile(
+    r"^/s/(?P<token>[A-Za-z0-9_-]+)/(?P<layer>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+    r"/\d+/\d+/\d+\.pbf$"
+)
 APP_TILE_RE = re.compile(r"^/tiles/(?P<source>[A-Za-z0-9_]+)/\d+/\d+/\d+(?:\.pbf|\.mvt)?$")
 LAYER_TABLE_RE = re.compile(r"^layer_[0-9a-f]{32}$")
-
-# Share-link refusal codes -> HTTP status the client sees (Nginx maps the same codes).
-SHARE_DENY_STATUS = {"not_found": 404, "blocked": 403, "expired": 410}
-SHARE_DENY_MESSAGE = {
-    "not_found": "That link doesn't exist.",
-    "blocked": "This share link has been blocked.",
-    "expired": "This share link has expired.",
-}
 
 
 @dataclass(frozen=True)
@@ -61,14 +52,30 @@ class TileDecision:
     token_label: str = "-"  # logged by Nginx as tile_token=...
 
 
-# ---------------------------------------------------------------- share links
-def check_share_link(token: str) -> tuple[LayerShareLink | None, str]:
-    """Return ``(link, "")`` when usable, else ``(None|link, deny_code)``."""
-    link = LayerShareLink.objects.select_related("layer").filter(token=token).first()
-    return check_link_status(link)
+def share_tile_table(link: ShareLink, layer_id: uuid.UUID) -> str | None:
+    """PostGIS table of ``layer_id`` when ``link`` exposes it, else ``None``."""
+    if link.layer_id:
+        return link.layer.table_name if link.layer_id == layer_id else None
+    map_layer = (
+        publishable_map_layers(link.map, include_hidden=link.editable).filter(layer_id=layer_id).first()
+    )
+    return map_layer.layer.table_name if map_layer else None
 
 
-# ---------------------------------------------------------------- signed-in users
+def _authorize_share_tile(token: str, layer_id: str) -> TileDecision:
+    link = ShareLink.objects.select_related("layer", "map").filter(token=token).first()
+    # Log the link's id, never any part of the secret token.
+    label = f"link:{str(link.pk)[:8]}" if link else "-"
+    deny = check_link_status(link)
+    if deny:
+        return TileDecision(403, deny, token_label=label)
+    table = share_tile_table(link, uuid.UUID(layer_id))
+    if table is None:
+        return TileDecision(403, "forbidden", token_label=label)
+    record_usage(link)
+    return TileDecision(204, layer_table=table, token_label=label)
+
+
 def _request_user(request):
     """Session user, else a valid ``Authorization: Bearer <JWT>`` user, else None."""
     user = getattr(request, "user", None)
@@ -84,50 +91,22 @@ def _request_user(request):
 
 
 def user_can_view_layer(user, layer: LayerInfo) -> bool:
-    """True when the signed-in user may load this layer's app tiles.
-
-    Owners, superusers, and LayerShare recipients are allowed. Users who only
-    have an in-app MapShare on a map that currently includes this layer may
-    also load tiles (so the builder is not blank), without granting Layers-list
-    ownership of the layer.
-    """
+    """True when the signed-in user may load this layer's app tiles."""
     if not user.is_active:
         return False
     if user.is_superuser or layer.owner_id == user.id:
         return True
     if LayerShare.objects.filter(layer=layer, shared_with=user).exists():
         return True
-    # Late import avoids circular import with maps.share_auth to models.
-    from apps.maps.models import MapLayer
-
-    return MapLayer.objects.filter(layer=layer, map__shares__shared_with=user).exists()
+    return user_sees_layer_through_map_share(user, layer)
 
 
-# ---------------------------------------------------------------- decision
 def authorize_tile_request(request, original_uri: str) -> TileDecision:
     parts = urlsplit(original_uri or "")
 
     share = SHARE_TILE_RE.match(parts.path)
     if share:
-        link, deny = check_share_link(share.group("token"))
-        # Log the link's id, never any part of the secret token.
-        label = f"link:{str(link.pk)[:8]}" if link else "-"
-        if deny:
-            return TileDecision(403, deny, token_label=label)
-        record_share_link_usage(link)
-        return TileDecision(204, layer_table=link.layer.table_name, token_label=label)
-
-    map_share = MAP_SHARE_TILE_RE.match(parts.path)
-    if map_share:
-        link, deny = check_map_share_link(map_share.group("token"))
-        label = f"map:{str(link.pk)[:8]}" if link else "-"
-        if deny:
-            return TileDecision(403, deny, token_label=label)
-        table = map_share.group("table")
-        if not map_share_allows_table(link, table):
-            return TileDecision(403, "forbidden", token_label=label)
-        record_share_link_usage(link)
-        return TileDecision(204, layer_table=table, token_label=label)
+        return _authorize_share_tile(share.group("token"), share.group("layer"))
 
     app_tile = APP_TILE_RE.match(parts.path)
     if not app_tile or app_tile.group("source") != settings.MARTIN_LAYER_FUNCTION:

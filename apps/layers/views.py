@@ -9,13 +9,12 @@ from apps.accounts.permissions import CanShareLayers, CanUploadLayers
 from apps.core.api_errors import ErrorCode, error_response
 
 from .kml_import import import_kml, is_kml_upload
-from .models import LayerGroup, LayerInfo, LayerShare, LayerShareLink
+from .models import LayerGroup, LayerInfo, LayerShare
 from .permissions import IsGroupOwnerOrViewerPermission, IsOwnerOrSharedWithPermission
 from .serializers import (
     LayerGroupSerializer,
     LayerGroupShareSerializer,
     LayerInfoSerializer,
-    LayerShareLinkSerializer,
     LayerShareSerializer,
     LayerUploadSerializer,
 )
@@ -161,6 +160,7 @@ class LayerViewSet(viewsets.ModelViewSet):
             shared_with=shared_with,
             defaults={
                 "permission": serializer.validated_data.get("permission", LayerShare.Permission.VIEW),
+                "allow_public_maps": serializer.validated_data.get("allow_public_maps", False),
                 "shared_by": request.user,
             },
         )
@@ -178,44 +178,6 @@ class LayerViewSet(viewsets.ModelViewSet):
             return error_response(
                 request,
                 message="That share doesn't exist.",
-                code=ErrorCode.NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-    @action(detail=True, methods=["get", "post"], url_path="share-links")
-    def share_links(self, request, pk=None):
-        """List or create revocable external share links for this layer."""
-        layer = self.get_object()
-        if denied := _owner_forbidden(
-            request, layer, request.user, "Only the owner can manage links."
-        ):
-            return denied
-
-        if request.method == "GET":
-            links = layer.share_links.all()
-            return Response(LayerShareLinkSerializer(links, many=True, context=self.get_serializer_context()).data)
-
-        serializer = LayerShareLinkSerializer(
-            data={**request.data, "layer": layer.id}, context=self.get_serializer_context()
-        )
-        serializer.is_valid(raise_exception=True)
-        serializer.save(created_by=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=["delete"], url_path=r"share-links/(?P<link_id>[0-9a-f-]+)")
-    def revoke_share_link(self, request, pk=None, link_id=None):
-        layer = self.get_object()
-        if denied := _owner_forbidden(
-            request, layer, request.user, "Only the owner can manage links."
-        ):
-            return denied
-
-        deleted, _ = LayerShareLink.objects.filter(id=link_id, layer=layer).delete()
-        if not deleted:
-            return error_response(
-                request,
-                message="That link doesn't exist.",
                 code=ErrorCode.NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
             )
@@ -274,12 +236,17 @@ class LayerGroupViewSet(
             )
 
         permission = serializer.validated_data["permission"]
+        allow_public_maps = serializer.validated_data["allow_public_maps"]
         layers = list(LayerInfo.objects.filter(group=group))
         for layer in layers:
             LayerShare.objects.update_or_create(
                 layer=layer,
                 shared_with=shared_with,
-                defaults={"permission": permission, "shared_by": request.user},
+                defaults={
+                    "permission": permission,
+                    "allow_public_maps": allow_public_maps,
+                    "shared_by": request.user,
+                },
             )
         return Response(
             {"shared_with": shared_with.id, "permission": permission, "layer_count": len(layers)},

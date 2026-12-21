@@ -12,7 +12,6 @@ services:
     env_file: .env
     environment:
       TZ: Asia/Riyadh
-      MARTIN_INTERNAL_URL: http://martin:3000
     volumes:
       - .:/app
       - media_data:/app/media

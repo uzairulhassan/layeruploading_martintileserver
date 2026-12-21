@@ -1,7 +1,7 @@
 from rest_framework.permissions import BasePermission
 
 # Owner-only mutations shared by layer / map object permissions.
-OWNER_SHARE_ACTIONS = frozenset({"share", "unshare", "share_links", "revoke_share_link"})
+OWNER_SHARE_ACTIONS = frozenset({"share", "unshare"})
 OWNER_DENY_FOR_SHAREES = frozenset({"destroy"}) | OWNER_SHARE_ACTIONS
 
 

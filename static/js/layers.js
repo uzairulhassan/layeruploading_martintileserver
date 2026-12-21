@@ -1083,34 +1083,23 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// ---- Share (GeoTrak Layers users + external share) ----
+// ---- Share (GeoTrak Layers users + share links) ----
 
-function openRevokeLinkModal(layerId, linkId) {
-  document.getElementById("revoke-link-layer-id").value = layerId;
-  document.getElementById("revoke-link-id").value = linkId;
-  Auth.openModal("revoke-link-modal");
-}
-
-function renderShareList(layer) {
-  ShareUi.renderPeopleList(layer?.shares || [], {
-    onRemove: async (userId) => {
-      const layerId = document.getElementById("share-layer-id").value;
-      try {
-        const res = await Auth.apiFetch(`/api/layers/${layerId}/unshare/`, {
-          method: "POST",
-          body: { user_id: userId },
-        });
-        if (!res.ok) {
-          throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
-        }
-        await loadLayers();
-        renderShareList(findLayer(layerId));
-        Toast.success("Access removed.");
-      } catch (err) {
-        Toast.error(err.message || "Couldn't remove access.");
-      }
-    },
-  });
+async function removeLayerShare(layerId, userId) {
+  try {
+    const res = await Auth.apiFetch(`/api/layers/${layerId}/unshare/`, {
+      method: "POST",
+      body: { user_id: userId },
+    });
+    if (!res.ok) {
+      throw new Error(await Toast.fromResponse(res, "Couldn't remove access."));
+    }
+    await loadLayers();
+    ShareUi.renderPeople(findLayer(layerId)?.shares);
+    Toast.success("Access removed.");
+  } catch (err) {
+    Toast.error(err.message || "Couldn't remove access.");
+  }
 }
 
 function openShareModal(layer) {
@@ -1118,34 +1107,22 @@ function openShareModal(layer) {
     Toast.error("Only the layer owner can share this layer.");
     return;
   }
-  document.getElementById("share-layer-id").value = layer.id;
-  ShareUi.prepareOpen({
-    subtitleEl: document.getElementById("share-layer-sub"),
-    subtitle: layer.name
-      ? `Sharing "${layer.name}"`
-      : "Invite people or create a link",
+  ShareUi.open({
+    id: layer.id,
+    name: layer.name,
+    shares: layer.shares,
+    onRemovePerson: (userId) => removeLayerShare(layer.id, userId),
   });
-  renderShareList(layer);
-  ShareUi.loadShareLinks({
-    listUrl: `/api/layers/${layer.id}/share-links/`,
-    onRevoke: (linkId) => openRevokeLinkModal(layer.id, linkId),
-  });
-  Auth.openModal("share-modal");
 }
 
 ShareUi.bindModal({
-  getResourceId: () => document.getElementById("share-layer-id")?.value,
-  getRevokeResourceId: () => document.getElementById("revoke-link-layer-id")?.value,
+  kind: "layer",
   shareUrl: (id) => `/api/layers/${id}/share/`,
-  shareLinksUrl: (id) => `/api/layers/${id}/share-links/`,
-  revokeUrl: (id, linkId) => `/api/layers/${id}/share-links/${linkId}/`,
   shareSuccess: "Layer shared.",
   shareError: "Couldn't share layer.",
-  onRevoke: (layerId, linkId) => openRevokeLinkModal(layerId, linkId),
-  afterPeopleChange: async () => {
-    const layerId = document.getElementById("share-layer-id").value;
+  afterPeopleChange: async (layerId) => {
     await loadLayers();
-    renderShareList(findLayer(layerId));
+    ShareUi.renderPeople(findLayer(layerId)?.shares);
   },
 });
 

@@ -1,12 +1,10 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Sum
 from rest_framework import serializers
 
 from apps.accounts.serializers import UserSummarySerializer
 
-from .models import LayerGroup, LayerInfo, LayerShare, LayerShareLink
-from .share_policy import validate_share_expires_at
+from .models import LayerGroup, LayerInfo, LayerShare
 from .upload_validation import validate_layer_upload_file
 
 
@@ -25,10 +23,12 @@ class LayerShareSerializer(serializers.ModelSerializer):
         model = LayerShare
         fields = [
             "id", "layer", "shared_with", "shared_with_detail",
-            "permission", "created_at",
+            "permission", "allow_public_maps", "created_at",
         ]
         read_only_fields = ["id", "created_at"]
         extra_kwargs = {"layer": {"write_only": True}}
+        # Sharing again with the same user updates the share (the view upserts).
+        validators = []
 
 
 class LayerInfoSerializer(serializers.ModelSerializer):
@@ -81,68 +81,6 @@ class LayerInfoSerializer(serializers.ModelSerializer):
             return "owner"
         share = next((s for s in obj.shares.all() if s.shared_with_id == user.id), None)
         return share.permission if share else None
-
-
-class ShareLinkSerializer(serializers.ModelSerializer):
-    """Fields shared by external layer and map links."""
-
-    share_path: str
-    style_url = serializers.SerializerMethodField()
-    is_expired = serializers.SerializerMethodField()
-    never_expires = serializers.SerializerMethodField()
-    total_requests = serializers.SerializerMethodField()
-
-    def validate_expires_at(self, value):
-        return validate_share_expires_at(value)
-
-    def _share_base(self, obj):
-        request = self.context.get("request")
-        base = request.build_absolute_uri("/") if request else "/"
-        return f"{base.rstrip('/')}/{self.share_path}/{obj.token}"
-
-    def get_style_url(self, obj):
-        """Style Spec document for this share token (paint/labels)."""
-        return f"{self._share_base(obj)}/style.json"
-
-    def get_is_expired(self, obj):
-        return obj.is_expired
-
-    def get_never_expires(self, obj):
-        return obj.expires_at is None
-
-    def get_total_requests(self, obj):
-        return obj.usage.aggregate(total=Sum("request_count"))["total"] or 0
-
-
-class LayerShareLinkSerializer(ShareLinkSerializer):
-    share_path = "x"
-    xyz_url = serializers.SerializerMethodField()
-
-    class Meta:
-        model = LayerShareLink
-        fields = [
-            "id",
-            "layer",
-            "token",
-            "style_url",
-            "xyz_url",
-            "expires_at",
-            "never_expires",
-            "is_blocked",
-            "is_expired",
-            "created_at",
-            "last_used_at",
-            "total_requests",
-        ]
-        read_only_fields = ["id", "token", "is_blocked", "created_at", "last_used_at"]
-        extra_kwargs = {
-            "layer": {"write_only": True},
-            "expires_at": {"required": False, "allow_null": True},
-        }
-
-    def get_xyz_url(self, obj):
-        """Raw vector tile template for the same token (advanced / GIS clients)."""
-        return f"{self._share_base(obj)}/{{z}}/{{x}}/{{y}}.pbf"
 
 
 # Child layers listed polygons to lines to points, the order they stack on a map.
@@ -204,6 +142,7 @@ class LayerGroupShareSerializer(serializers.Serializer):
 
     shared_with = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.all())
     permission = serializers.ChoiceField(choices=LayerShare.Permission.choices, default=LayerShare.Permission.VIEW)
+    allow_public_maps = serializers.BooleanField(required=False, default=False)
 
 
 class LayerUploadSerializer(serializers.Serializer):

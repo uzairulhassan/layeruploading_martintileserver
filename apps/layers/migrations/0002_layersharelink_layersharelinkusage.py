@@ -1,6 +1,6 @@
 # Generated manually: LayerShareLink + LayerShareLinkUsage for XYZ tile sharing.
 
-import apps.layers.share_policy
+import apps.shares.policy
 import django.db.models.deletion
 import uuid
 from django.conf import settings
@@ -19,7 +19,7 @@ class Migration(migrations.Migration):
             name="LayerShareLink",
             fields=[
                 ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ("token", models.CharField(default=apps.layers.share_policy.generate_share_token, editable=False, max_length=64, unique=True)),
+                ("token", models.CharField(default=apps.shares.policy.generate_share_token, editable=False, max_length=64, unique=True)),
                 ("expires_at", models.DateTimeField()),
                 ("is_blocked", models.BooleanField(default=False, help_text="Admins can block a link without deleting it.")),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
