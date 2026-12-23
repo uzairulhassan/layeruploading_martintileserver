@@ -5,6 +5,7 @@ bash -n scripts/deploy.sh
 bash scripts/health.sh --test
 id="verify-${GITHUB_RUN_ID:-$$}"
 password=$(openssl rand -hex 20)
+docker run --rm -v "$PWD:/app:ro" -w /app node:22-slim node --test sdk_tests/sdk.test.mjs
 docker build -t "$id" .
 docker network create "$id" >/dev/null
 cleanup() {

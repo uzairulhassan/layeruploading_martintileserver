@@ -123,6 +123,11 @@ WHITENOISE_SKIP_COMPRESS_EXTENSIONS = (
     "mp4", "webm", "mp3", "ogg", "mov",
 )
 
+# public/ is served as is, at the site root: /sdk/<version>/ is the map script other apps load.
+# Its names have no content hash, so browsers check for a new version on every page load.
+WHITENOISE_ROOT = BASE_DIR / "public"
+WHITENOISE_MAX_AGE = 0
+
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

@@ -13,8 +13,8 @@
   }
 
   function iconImg(iconId, color, alt) {
-    if (!iconId || !global.GeoLayersIcons?.legendIconDataUrl) return "";
-    const src = escapeHtml(global.GeoLayersIcons.legendIconDataUrl(iconId, color));
+    if (!iconId) return "";
+    const src = escapeHtml(global.GeoLayersShared.legendIconDataUrl(iconId, color));
     return `<img class="map-legend-swatch map-legend-swatch-icon" src="${src}" alt="${escapeHtml(alt || "icon")}" width="16" height="16">`;
   }
 

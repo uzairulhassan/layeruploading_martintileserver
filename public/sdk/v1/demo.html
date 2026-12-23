@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>GeoLayers map test page</title>
+    <link rel="stylesheet" href="../vendor/maplibre-gl-5.24.2/maplibre-gl.css">
+    <style>
+      body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; color: #0f2d53; }
+      #form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #c5d4e4; }
+      #form label { display: grid; gap: 4px; font-weight: 600; font-size: 12px; }
+      #form label.grow { flex: 1 1 280px; }
+      #form input, #form select, #form button { font: inherit; padding: 7px 9px; border: 1px solid #c5d4e4; border-radius: 6px; background: #fff; color: inherit; }
+      #form button { background: #0f2d53; color: #fff; cursor: pointer; }
+      main { flex: 1; min-height: 0; display: flex; }
+      #map { flex: 1; min-width: 0; position: relative; }
+      #outside { width: 300px; overflow: auto; padding: 12px; border-left: 1px solid #c5d4e4; }
+      #outside:empty { display: none; }
+      #log { margin: 0; padding: 6px 16px; border-top: 1px solid #c5d4e4; font-size: 12px; min-height: 1.4em; }
+    </style>
+  </head>
+  <body>
+    <form id="form">
+      <label class="grow">Share link <input name="shareUrl" placeholder="https://…/s/…" required></label>
+      <label>Edit key (optional) <input name="editKey" type="password" placeholder="glk_…" autocomplete="off"></label>
+      <label>Map
+        <select name="mode">
+          <option value="createMap">Ready-made map</option>
+          <option value="attach">The app's own map</option>
+        </select>
+      </label>
+      <label>Layer panel
+        <select name="panel">
+          <option value="bottom-left">Bottom left</option>
+          <option value="top-left">Top left</option>
+          <option value="top-right">Top right</option>
+          <option value="bottom-right">Bottom right</option>
+          <option value="outside">Outside the map</option>
+          <option value="none">Hidden</option>
+        </select>
+      </label>
+      <label>Popups <select name="popups"><option value="on">On</option><option value="">Off</option></select></label>
+      <button>Open</button>
+    </form>
+    <main>
+      <div id="map"></div>
+      <div id="outside"></div>
+    </main>
+    <p id="log" role="status">Paste a share link to test it the way an external app would show it.</p>
+
+    <script src="../vendor/maplibre-gl-5.24.2/maplibre-gl.js"></script>
+    <script src="geolayers.js"></script>
+    <script>
+      const form = document.getElementById('form')
+      const element = document.getElementById('map')
+      const log = (text) => { document.getElementById('log').textContent = text }
+      let close = () => {}
+      maplibregl.setRTLTextPlugin(new URL('../vendor/mapbox-gl-rtl-text-0.4.0/mapbox-gl-rtl-text.js', location.href).href, true)
+
+      // Stands in for an app that already has its own map, with a line and markers of its own.
+      async function appMap() {
+        const map = new maplibregl.Map({
+          container: element,
+          center: [46.7279, 24.7236],
+          zoom: 9.5,
+          style: {
+            version: 8,
+            sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '&copy; OpenStreetMap contributors' } },
+            layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+          },
+        })
+        await map.once('style.load')
+        const places = [[46.68, 24.71], [46.74, 24.75], [46.79, 24.7]]
+        map.addSource('app-line', { type: 'geojson', data: { type: 'LineString', coordinates: places } })
+        map.addLayer({ id: 'app-line', type: 'line', source: 'app-line', paint: { 'line-color': '#c2410c', 'line-width': 4 } })
+        places.forEach((place) => new maplibregl.Marker({ color: '#c2410c' }).setLngLat(place).addTo(map))
+        return map
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const { shareUrl, editKey, mode, panel, popups } = Object.fromEntries(new FormData(form))
+        close()
+        close = () => {}
+        log('Opening…')
+        const options = {
+          shareUrl: shareUrl.trim(),
+          editKey: editKey.trim(),
+          popups: Boolean(popups),
+          showLayerPanel: panel !== 'none',
+          panelContainer: panel === 'outside' ? document.getElementById('outside') : undefined,
+          panelPosition: ['outside', 'none'].includes(panel) ? undefined : panel,
+          onLayersChange: (layers) => {
+            if (layers.length) log(`Layers: ${layers.map((layer) => `${layer.name} (${layer.visible ? 'on' : 'off'})`).join(', ')}`)
+          },
+          onError: (error) => log(`Error: ${error.message}`),
+        }
+        try {
+          if (mode === 'attach') {
+            const map = await appMap()
+            close = () => map.remove()
+            const handle = await GeoLayers.attach(map, { ...options, beforeId: 'app-line', fitToLink: true })
+            close = () => { handle.remove(); map.remove() }
+          } else {
+            const handle = await GeoLayers.createMap(element, options)
+            close = () => handle.remove()
+          }
+        } catch (error) {
+          log(`Error: ${error.message}`)
+        }
+      })
+    </script>
+  </body>
+</html>

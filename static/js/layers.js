@@ -308,9 +308,6 @@ const CATEGORY_PALETTE = [
   "#9333ea", "#0d9488", "#c2410c", "#be123c", "#1d4ed8",
 ];
 
-// geolayers_icons.js loads before this file on the layers page.
-const STYLE_ICON_OPTIONS = window.GeoLayersIcons?.ICON_OPTIONS || [];
-
 function fieldOptionsHtml(fields, selected, emptyLabel) {
   return `<option value="">${Auth.escapeHtml(emptyLabel)}</option>` +
     fields.map((f) => {
@@ -320,7 +317,7 @@ function fieldOptionsHtml(fields, selected, emptyLabel) {
 }
 
 function iconOptionsHtml(selected) {
-  return STYLE_ICON_OPTIONS.map((opt) => {
+  return GeoLayersShared.ICON_OPTIONS.map((opt) => {
     const sel = opt.id === selected ? " selected" : "";
     return `<option value="${Auth.escapeHtml(opt.id)}"${sel}>${Auth.escapeHtml(opt.label)}</option>`;
   }).join("");
@@ -415,12 +412,18 @@ function readMarkerFromDom() {
   return marker;
 }
 
+/** Blank = automatic: nothing is saved, and the layer keeps its default strength. */
+function readOpacityFromDom() {
+  const value = parseFloat(document.getElementById("style-opacity").value);
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : undefined;
+}
+
 function readStyleFormValues() {
   return {
     color: normalizeHexColor(document.getElementById("style-fill-color").value, "#0F2D53"),
     strokeColor: normalizeHexColor(document.getElementById("style-stroke-color").value, "#0a2140"),
     strokeWidth: Math.max(0, parseFloat(document.getElementById("style-stroke-width").value || "1") || 0),
-    opacity: Math.min(1, Math.max(0, parseFloat(document.getElementById("style-opacity").value || "0.6") || 0)),
+    opacity: readOpacityFromDom(),
     colorBy: readColorByFromDom(),
     marker: readMarkerFromDom(),
     labelField: document.getElementById("label-field").value,
@@ -772,7 +775,7 @@ function applyStylePreviewPaint(payload) {
   });
   STYLE_PREVIEW_SOURCE_ID = sourceId;
 
-  window.GeoLayersIcons?.ensureGeoLayersIcons(
+  GeoLayersShared.ensureGeoLayersIcons(
     STYLE_PREVIEW_MAP,
     payload.required_icons || [],
   );
@@ -934,7 +937,7 @@ function openStyleModal(layer) {
   setColorPair("style-fill-color", "style-fill-color-picker", style.color, "#0F2D53");
   setColorPair("style-stroke-color", "style-stroke-color-picker", style.strokeColor, "#0a2140");
   document.getElementById("style-stroke-width").value = style.strokeWidth ?? 1;
-  document.getElementById("style-opacity").value = style.opacity ?? 0.6;
+  document.getElementById("style-opacity").value = style.opacity ?? "";
 
   const fields = (layer.attribute_schema || []).map((f) => f.name).filter(Boolean);
   const colorBy = style.colorBy && typeof style.colorBy === "object" ? style.colorBy : null;

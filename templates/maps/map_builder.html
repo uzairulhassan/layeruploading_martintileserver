@@ -129,7 +129,7 @@
 {% block extra_scripts %}
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
 <script src="{% static 'js/mapbox_rtl.js' %}"></script>
-<script src="{% static 'js/geolayers_icons.js' %}"></script>
+<script type="module" src="{% static 'js/sdk_shared.js' %}"></script>
 <script src="{% static 'js/map_legend.js' %}"></script>
 <script src="{% static 'js/map_builder.js' %}"></script>
 {% endblock %}

@@ -10,13 +10,6 @@ const ADDED_MAPBOX_LAYER_IDS = [];
 // Pick up edits made elsewhere (share-link apps, other users) while the builder is open.
 const REVISION_POLL_MS = 30000;
 
-/* Keep in sync with geotrak-maps-component/src/featurePopup.js */
-const SKIP_FEATURE_KEYS = new Set([
-  "geom", "geometry", "gid", "ogc_fid", "fid", "objectid", "object_id", "id",
-  "kml_color", "kml_stroke", "kml_width", "kml_fill", "kml_outline",
-]);
-const MAX_POPUP_FIELDS = 8;
-
 const ICON_POINT = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="7" cy="15.5" r="2.4" fill="currentColor"/><circle cx="12.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="17.5" cy="15" r="2.4" fill="currentColor"/></svg>`;
 const ICON_LINE = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16.5 10 7.5l4 5 6-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_POLY = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 6.5h8.5L18.5 12 14 17.5H7.5L5 12 7 6.5Z" fill="currentColor" opacity="0.85"/></svg>`;
@@ -603,95 +596,13 @@ function mapLayerForFeature(feature) {
   return MAP_DATA?.map_layers?.find((ml) => String(ml.layer_detail?.id) === layerId) || null;
 }
 
-/** Simple label: road_name to Road name (same as geotrak-maps-component). */
-function simpleFieldLabel(name) {
-  const spaced = String(name || "")
-    .trim()
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ");
-  if (!spaced) return "";
-  const lower = spaced.toLowerCase();
-  return lower.charAt(0).toUpperCase() + lower.slice(1);
-}
-
-function isBlankValue(value) {
-  return value == null || (typeof value === "string" && value.trim() === "");
-}
-
-function formatAttrValue(value) {
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return Number.isInteger(value) ? String(value) : String(Math.round(value * 1e4) / 1e4);
-  }
-  return String(value ?? "").trim();
-}
-
-function propertyByName(properties, fieldName) {
-  if (!properties || !fieldName) return undefined;
-  if (Object.prototype.hasOwnProperty.call(properties, fieldName)) return properties[fieldName];
-  const wanted = String(fieldName).toLowerCase();
-  const match = Object.keys(properties).find((key) => key.toLowerCase() === wanted);
-  return match === undefined ? undefined : properties[match];
-}
-
-function pickTitleField(properties, mapLayer) {
-  const labelField = mapLayer?.layer_detail?.label_config?.field;
-  if (labelField && !isBlankValue(propertyByName(properties, labelField))) return labelField;
-  return (
-    Object.keys(properties || {}).find(
-      (key) => /^(name|title|label)$/i.test(key) && !isBlankValue(properties[key]),
-    )
-    || Object.keys(properties || {}).find(
-      (key) => /name|title|label/i.test(key) && !isBlankValue(properties[key]),
-    )
-    || null
-  );
-}
-
-function orderedAttributeEntries(properties, mapLayer, skipKeys) {
-  const skip = new Set([...SKIP_FEATURE_KEYS, ...skipKeys].map((key) => String(key).toLowerCase()));
-  const seen = new Set();
-  const entries = [];
-
-  const push = (name, value) => {
-    const key = name.toLowerCase();
-    if (!name || skip.has(key) || seen.has(key) || isBlankValue(value)) return;
-    if (key.startsWith("kml_")) return;
-    seen.add(key);
-    entries.push([name, value]);
-  };
-
-  (mapLayer?.layer_detail?.attribute_schema || []).forEach((col) => {
-    if (col?.name) push(col.name, propertyByName(properties, col.name));
+function featurePopupContent(feature) {
+  const layer = mapLayerForFeature(feature)?.layer_detail;
+  return GeoLayersShared.featurePopupContent(feature.properties || {}, {
+    name: layer?.name,
+    label_field: layer?.label_config?.field,
+    attribute_schema: layer?.attribute_schema,
   });
-  Object.keys(properties || {}).forEach((name) => push(name, properties[name]));
-  return entries.slice(0, MAX_POPUP_FIELDS);
-}
-
-function buildFeaturePopupHtml(feature) {
-  const mapLayer = mapLayerForFeature(feature);
-  const layer = mapLayer?.layer_detail;
-  const properties = feature?.properties || {};
-  const titleField = pickTitleField(properties, mapLayer);
-  const title = titleField ? formatAttrValue(propertyByName(properties, titleField)) : "";
-  const attrs = orderedAttributeEntries(properties, mapLayer, titleField ? [titleField] : []);
-
-  const rows = attrs.map(([name, value]) => `
-    <div class="feature-popup-row">
-      <span class="feature-popup-key">${Auth.escapeHtml(simpleFieldLabel(name))}</span>
-      <span class="feature-popup-val">${Auth.escapeHtml(formatAttrValue(value))}</span>
-    </div>
-  `).join("");
-
-  return `
-    <div class="feature-popup">
-      <p class="feature-popup-layer">${Auth.escapeHtml(layer?.name || "Layer")}</p>
-      ${title ? `<p class="feature-popup-title">${Auth.escapeHtml(title)}</p>` : ""}
-      ${rows
-        ? `<div class="feature-popup-attrs">${rows}</div>`
-        : `<p class="feature-popup-empty">No details</p>`}
-    </div>
-  `;
 }
 
 function showFeaturePopup(feature, lngLat) {
@@ -705,7 +616,7 @@ function showFeaturePopup(feature, lngLat) {
       className: "feature-popup-wrap",
     });
   }
-  FEATURE_POPUP.setLngLat(lngLat).setHTML(buildFeaturePopupHtml(feature)).addTo(GL_MAP);
+  FEATURE_POPUP.setLngLat(lngLat).setDOMContent(featurePopupContent(feature)).addTo(GL_MAP);
 }
 
 function bindFeatureInspect() {
@@ -756,7 +667,7 @@ function renderMapLayers() {
     return;
   }
   clearMapboxLayers();
-  window.GeoLayersIcons?.ensureGeoLayersIcons(GL_MAP, collectRequiredIconsFromMap());
+  GeoLayersShared.ensureGeoLayersIcons(GL_MAP, collectRequiredIconsFromMap());
   [...MAP_DATA.map_layers]
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .forEach((ml) => addMapboxLayer(ml));

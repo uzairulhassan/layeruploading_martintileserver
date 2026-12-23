@@ -22,6 +22,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Compressed copies of the map script for external apps (WHITENOISE_ROOT).
+RUN python -m whitenoise.compress --no-brotli --quiet public/sdk
+
 RUN mkdir -p /app/staticfiles /app/media \
     && chmod +x /app/entrypoint.sh \
     && sed -i 's/\r$//' /app/entrypoint.sh

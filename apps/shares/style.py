@@ -74,7 +74,7 @@ def _union_bounds(bounds_list) -> list[float] | None:
 
 
 def basemap_hint(basemap_style: str) -> str:
-    """GeoTrak Maps has Streets and Satellite; map the GeoLayers basemap onto them."""
+    """The ready-made map has Streets and Satellite; map the GeoLayers basemap onto them."""
     return "satellite" if "satellite" in (basemap_style or "") else "streets"
 
 

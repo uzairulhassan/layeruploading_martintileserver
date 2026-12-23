@@ -1,0 +1,10 @@
+{
+  "comment": "The rule both sides must follow: role_visible (apps/layers/share_style.py) and roleVisible (public/sdk/*/layer-state.js). shown = the roles drawn for these switches.",
+  "roles": ["feature", "outline", "marker-dot", "marker-icon", "marker-plain", "label"],
+  "cases": [
+    { "switches": { "visible": true, "show_labels": true, "show_icons": true }, "shown": ["feature", "outline", "marker-dot", "marker-icon", "label"] },
+    { "switches": { "visible": true, "show_labels": false, "show_icons": true }, "shown": ["feature", "outline", "marker-dot", "marker-icon"] },
+    { "switches": { "visible": true, "show_labels": true, "show_icons": false }, "shown": ["feature", "outline", "marker-plain", "label"] },
+    { "switches": { "visible": false, "show_labels": true, "show_icons": true }, "shown": [] }
+  ]
+}

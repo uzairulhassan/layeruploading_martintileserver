@@ -1,0 +1,189 @@
+/**
+ * The built-in point icons, drawn as SDF images. GeoLayers' own pages use this file too
+ * (static/js/sdk_shared.js), so an icon is drawn in one place.
+ * To add one: a drawer and an ICON_OPTIONS entry here, and its id in
+ * share_style.GEOLAYERS_ICON_IDS (apps/shares/tests_sdk.py checks they match).
+ */
+
+const SIZE = 64
+
+/** The icons offered in GeoLayers' style editor. */
+export const ICON_OPTIONS = [
+  { id: 'gl-poi', label: 'Pin' },
+  { id: 'gl-station', label: 'Station' },
+  { id: 'gl-underground', label: 'Underground' },
+  { id: 'gl-elevated', label: 'Elevated' },
+  { id: 'gl-bus', label: 'Bus' },
+  { id: 'gl-metro', label: 'Metro' },
+  { id: 'gl-square', label: 'Square' },
+  { id: 'gl-triangle', label: 'Triangle' },
+  { id: 'gl-diamond', label: 'Diamond' },
+]
+
+function makeCanvas() {
+  const canvas = document.createElement('canvas')
+  canvas.width = SIZE
+  canvas.height = SIZE
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  return { canvas, ctx }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+
+function drawPin(ctx) {
+  ctx.beginPath()
+  ctx.arc(32, 26, 16, Math.PI * 0.82, Math.PI * 0.18, false)
+  ctx.lineTo(32, 56)
+  ctx.closePath()
+  ctx.fill()
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.beginPath()
+  ctx.arc(32, 26, 6.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawStation(ctx) {
+  ctx.beginPath()
+  ctx.moveTo(32, 6)
+  ctx.lineTo(54, 22)
+  ctx.lineTo(54, 52)
+  ctx.lineTo(10, 52)
+  ctx.lineTo(10, 22)
+  ctx.closePath()
+  ctx.fill()
+  ctx.globalCompositeOperation = 'destination-out'
+  roundRect(ctx, 24, 30, 16, 18, 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawUnderground(ctx) {
+  ctx.beginPath()
+  ctx.arc(32, 36, 20, Math.PI, 0, false)
+  ctx.lineTo(52, 54)
+  ctx.lineTo(12, 54)
+  ctx.closePath()
+  ctx.fill()
+  ctx.globalCompositeOperation = 'destination-out'
+  roundRect(ctx, 24, 28, 16, 18, 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawElevated(ctx) {
+  ctx.beginPath()
+  ctx.moveTo(8, 30)
+  ctx.lineTo(32, 8)
+  ctx.lineTo(56, 30)
+  ctx.closePath()
+  ctx.fill()
+  roundRect(ctx, 12, 28, 40, 22, 3)
+  ctx.fill()
+  ctx.fillRect(18, 50, 8, 8)
+  ctx.fillRect(38, 50, 8, 8)
+}
+
+function drawBus(ctx) {
+  roundRect(ctx, 10, 16, 44, 32, 8)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'destination-out'
+  roundRect(ctx, 16, 22, 14, 12, 2)
+  ctx.fill()
+  roundRect(ctx, 34, 22, 14, 12, 2)
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.beginPath()
+  ctx.arc(20, 50, 6, 0, Math.PI * 2)
+  ctx.arc(44, 50, 6, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawMetro(ctx) {
+  ctx.beginPath()
+  ctx.moveTo(32, 8)
+  ctx.lineTo(52, 18)
+  ctx.lineTo(52, 44)
+  ctx.lineTo(32, 54)
+  ctx.lineTo(12, 44)
+  ctx.lineTo(12, 18)
+  ctx.closePath()
+  ctx.fill()
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.font = 'bold 24px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('M', 32, 32)
+  ctx.globalCompositeOperation = 'source-over'
+}
+
+function drawSquare(ctx) {
+  roundRect(ctx, 12, 12, 40, 40, 8)
+  ctx.fill()
+}
+
+function drawTriangle(ctx) {
+  ctx.beginPath()
+  ctx.moveTo(32, 8)
+  ctx.lineTo(56, 52)
+  ctx.lineTo(8, 52)
+  ctx.closePath()
+  ctx.fill()
+}
+
+function drawDiamond(ctx) {
+  ctx.beginPath()
+  ctx.moveTo(32, 6)
+  ctx.lineTo(56, 32)
+  ctx.lineTo(32, 58)
+  ctx.lineTo(8, 32)
+  ctx.closePath()
+  ctx.fill()
+}
+
+const DRAWERS = {
+  'gl-poi': drawPin,
+  'gl-station': drawStation,
+  'gl-underground': drawUnderground,
+  'gl-elevated': drawElevated,
+  'gl-bus': drawBus,
+  'gl-metro': drawMetro,
+  'gl-square': drawSquare,
+  'gl-triangle': drawTriangle,
+  'gl-diamond': drawDiamond,
+}
+
+function buildImageData(iconId) {
+  const { ctx } = makeCanvas()
+  const drawer = DRAWERS[iconId] || drawPin
+  drawer(ctx)
+  return ctx.getImageData(0, 0, SIZE, SIZE)
+}
+
+/** Colored icon PNG for legends — same glyph as MapLibre SDF icons on the map. */
+export function legendIconDataUrl(iconId, color) {
+  const { canvas, ctx } = makeCanvas()
+  const fill = /^#[0-9a-fA-F]{6}$/.test(String(color || '').trim())
+    ? String(color).trim()
+    : '#0F2D53'
+  ctx.fillStyle = fill
+  const drawer = DRAWERS[iconId] || drawPin
+  drawer(ctx)
+  return canvas.toDataURL('image/png')
+}
+
+/** Register the icons a style needs. A map keeps them until its style is replaced. */
+export function ensureGeoLayersIcons(map, iconIds) {
+  iconIds.forEach((id) => {
+    if (DRAWERS[id] && !map.hasImage(id)) map.addImage(id, buildImageData(id), { sdf: true })
+  })
+}

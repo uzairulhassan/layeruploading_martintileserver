@@ -48,8 +48,37 @@ is recorded in `ShareLinkChange` (admin). Owners manage links at `/api/share-lin
 
 A map link shows the map owner's own layers, plus layers shared with the owner whose
 owner ticked **Allow in their share links** (`LayerShare.allow_public_maps`). Unsharing a
-layer removes it from the owner's map links at once. GeoTrak Maps
-(`../geotrak-maps-component`) is the matching viewer.
+layer removes it from the owner's map links at once.
+
+## Map script for external apps
+
+External apps show share links with one script this app serves at `/sdk/v1/geolayers.js`.
+They load it from here, so a change reaches every app with a deploy and nobody is sent files.
+
+| Path | What it is |
+| --- | --- |
+| `public/sdk/next/` | The source: plain JavaScript modules, no build step. Edit here |
+| `public/sdk/v1/` | The released copy that apps use. Never edit it |
+| `public/sdk/vendor/` | MapLibre GL JS, its Arabic text plugin and the Inter font |
+| `integration/` | What to send a new team: the guide and the React file |
+| `sdk_tests/` | `node --test sdk_tests/sdk.test.mjs` (no install needed) |
+
+To change the script:
+
+1. Edit `public/sdk/next/` and try it at `/sdk/next/demo.html` with any share link.
+2. Run `python scripts/release_sdk.py`, which copies `next/` to `v1/`.
+3. Commit and deploy. Apps get it the next time their page loads.
+
+To try a change on the server first, deploy after step 1: `/sdk/next/` changes and `/sdk/v1/` does not.
+To undo a release, revert its commit and deploy.
+
+In `v1`, add options, methods and fields freely but never remove or rename one, and keep
+sending what it reads from `/s/<token>`. A breaking change goes in a new `public/sdk/v2/`.
+Keep old folders in `vendor/` while a version or an app uses them.
+
+The style editor and map builder use `icons.js` and `popup.js` from `next/`
+(`static/js/sdk_shared.js`), so icons and popups are the same everywhere. A new icon needs a
+release before GeoLayers can offer it; `apps/shares/tests_sdk.py` fails until then.
 
 ## Running with Docker (shared infrastructure)
 
@@ -72,6 +101,8 @@ Local live-reload: `docker compose up -d --build` (bind-mounts source).
 | App | http://&lt;host&gt;:8081 |
 | Map builder tiles | http://&lt;host&gt;:8081/tiles/geolayers_tile/{z}/{x}/{y}?layer=layer_&lt;hex&gt; |
 | Share link | http://&lt;host&gt;:8081/s/&lt;token&gt; |
+| Map script | http://&lt;host&gt;:8081/sdk/v1/geolayers.js |
+| Test page for share links | http://&lt;host&gt;:8081/sdk/v1/demo.html |
 | Share link tiles | http://&lt;host&gt;:8081/s/&lt;token&gt;/&lt;layer_id&gt;/{z}/{x}/{y}.pbf |
 
 `DATABASE_URL` password must equal `GEOLAYERS_DB_PASSWORD` in `geo_infra/.env`.

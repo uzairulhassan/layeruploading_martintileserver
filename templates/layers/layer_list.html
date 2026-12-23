@@ -177,7 +177,7 @@
               </div>
               <div class="form-group">
                 <label for="style-opacity">Opacity</label>
-                <input type="number" id="style-opacity" min="0" max="1" step="0.05" value="0.6">
+                <input type="number" id="style-opacity" min="0" max="1" step="0.05" placeholder="Auto">
               </div>
             </div>
           </section>
@@ -314,6 +314,6 @@
 {% block extra_scripts %}
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
 <script src="{% static 'js/mapbox_rtl.js' %}"></script>
-<script src="{% static 'js/geolayers_icons.js' %}"></script>
+<script type="module" src="{% static 'js/sdk_shared.js' %}"></script>
 <script src="{% static 'js/layers.js' %}"></script>
 {% endblock %}

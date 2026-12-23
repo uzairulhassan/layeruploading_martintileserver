@@ -43,7 +43,7 @@ Lines/polygons use ``strokeWidth``.
 
 Categorical colors become MapLibre ``match`` expressions. Point icons use
 ``symbol`` layers with SDF ``icon-image`` ids registered by GeoLayers clients
-(``map_builder`` and ``geotrak-maps-component``).
+(``map_builder`` and the map script in ``public/sdk``).
 
 Professional defaults (any layer, not dataset-specific):
 * Icon markers are small unlabelled dots in the icon colour when zoomed out, and
@@ -169,7 +169,7 @@ def _icon_size_curve(icon_zoom: int) -> list:
     return _zoom_interpolate(*stops)
 
 
-# Built-in SDF icon ids. Keep aligned with static/js/geolayers_icons.js ICON_OPTIONS.
+# Built-in SDF icon ids. Drawn by public/sdk/next/icons.js (tests_sdk.py checks they match).
 GEOLAYERS_ICON_IDS = (
     "gl-poi",
     "gl-station",
@@ -626,7 +626,7 @@ DEFAULT_DISPLAY = {"visible": True, "show_labels": True, "show_icons": True}
 
 
 def role_visible(role: str, display: dict) -> bool:
-    """Visibility rule shared with GeoTrak Maps (``layerState.js``) and the map builder."""
+    """Visibility rule shared with the map script (``public/sdk/*/layer-state.js``) and the map builder."""
     if not display.get("visible", True):
         return False
     if role == ROLE_LABEL:
