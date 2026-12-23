@@ -1,0 +1,13 @@
+{
+  "about": "How a layer's opacity caps what it draws at 100%. Checked against apps/layers/share_style.py (cap_opacity) and every public/sdk version.",
+  "cases": [
+    { "full": 1, "opacity": 0.35, "drawn": 0.35 },
+    { "full": 0.95, "opacity": 1, "drawn": 0.95 },
+    { "full": 0.95, "opacity": 0, "drawn": 0 },
+    {
+      "full": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 14, 0.9, 15, 0],
+      "opacity": 0.5,
+      "drawn": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 14, 0.5, 15, 0]
+    }
+  ]
+}

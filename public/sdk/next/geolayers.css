@@ -338,8 +338,7 @@
   font-weight: 600;
 }
 
-.map-screen .config-form input,
-.map-screen .config-form select {
+.map-screen .config-form input {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--geotrak-brand-border);
@@ -350,68 +349,21 @@
   font-size: 0.92rem;
 }
 
-.map-screen .config-form select {
-  cursor: pointer;
-}
-
 .map-screen .config-form input::placeholder {
   color: var(--geotrak-text-muted);
   opacity: 0.75;
 }
 
-.map-screen .config-form input:focus,
-.map-screen .config-form select:focus {
+.map-screen .config-form input:focus {
   outline: none;
   border-color: var(--geotrak-brand);
   box-shadow: 0 0 0 2px rgba(15, 45, 83, 0.15);
 }
 
-.map-screen .config-form input:disabled,
-.map-screen .config-form select:disabled {
+.map-screen .config-form input:disabled {
   opacity: 0.55;
   cursor: not-allowed;
   background: var(--geotrak-brand-subtle);
-}
-
-.map-screen .advanced-toggle {
-  align-self: flex-start;
-  margin: 0.15rem 0 0;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--geotrak-brand);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.15rem;
-}
-
-.map-screen .advanced-toggle:hover {
-  color: var(--geotrak-brand-hover);
-}
-
-.map-screen .advanced-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border-radius: 0.65rem;
-  border: 1px solid var(--geotrak-brand-border);
-  background: var(--geotrak-brand-subtle);
-}
-
-.map-screen .config-form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
-}
-
-.map-screen .config-form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  min-width: 0;
 }
 
 .map-screen .config-form .field-hint {
@@ -488,12 +440,13 @@
   color: var(--geotrak-error);
 }
 
-/* Feature popup. The tip points at the clicked spot; ``is-below`` flips it near the top edge. */
+/* Feature popup, above the map's buttons and panel. The tip points at the clicked spot;
+   ``is-below`` flips it near the top edge. */
 .map-screen .feature-popup-wrap {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 20;
+  z-index: 510;
   width: max-content;
   min-width: 11rem;
   max-width: min(16.5rem, calc(100% - 1rem));
@@ -885,10 +838,6 @@
 @media (max-width: 980px) {
   .map-screen .actions {
     flex-direction: column;
-  }
-
-  .map-screen .config-form-row {
-    grid-template-columns: 1fr;
   }
 
   .map-screen .map-brand-title {

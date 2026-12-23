@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, test } from 'node:test'
 
 const RULE = JSON.parse(readFileSync(new URL('role_visibility.json', import.meta.url)))
+const OPACITY = JSON.parse(readFileSync(new URL('opacity.json', import.meta.url)))
 const LINK = 'https://maps.test/s/tok_1'
 
 const store = new Map()
@@ -16,13 +17,13 @@ globalThis.window = globalThis
 
 /** A GeoLayers map link with one layer. ``down`` makes every answer that HTTP status. */
 function fakeGeoLayers() {
-  const server = { visible: true, revision: 1, down: 0, key: 'glk_ok', saved: [] }
+  const server = { kind: 'map', visible: true, revision: 1, down: 0, key: 'glk_ok', saved: [] }
   globalThis.fetch = async (url, { method, headers, body }) => {
     const answer = (status, data) => new Response(JSON.stringify(data), { status })
     if (server.down) return answer(server.down, { detail: `HTTP ${server.down}` })
     if (!url.endsWith('/display')) {
       const layer = { id: 'a', name: 'Roads', visible: server.visible, show_labels: true, show_icons: true, opacity: null }
-      const metadata = { 'geolayers:kind': 'map', 'geolayers:revision': String(server.revision), 'geolayers:layers': [layer] }
+      const metadata = { 'geolayers:kind': server.kind, 'geolayers:revision': String(server.revision), 'geolayers:layers': [layer] }
       return answer(200, { version: 8, name: 'Ops', sources: {}, layers: [], metadata })
     }
     if (headers['X-GeoLayers-Edit-Key'] !== server.key) return answer(403, { detail: 'Wrong key.', code: 'edit_key_invalid' })
@@ -48,7 +49,7 @@ for (const version of ['next', 'v1']) {
     const { ShareSession } = await load('session.js')
     const errors = []
     const session = new ShareSession({ onChange: () => {}, onError: (error) => errors.push(error.message) })
-    session.open(LINK, null)
+    session.open(LINK)
     session.setKey(key)
     await settled()
     return { session, errors }
@@ -59,6 +60,11 @@ for (const version of ['next', 'v1']) {
     RULE.cases.forEach(({ switches, shown }) => {
       assert.deepEqual(RULE.roles.filter((role) => roleVisible(role, switches)), shown)
     })
+  })
+
+  test(`${version}: opacity follows the same rule as GeoLayers`, async () => {
+    const { capOpacity } = await load('layer-state.js')
+    OPACITY.cases.forEach(({ full, opacity, drawn }) => assert.deepEqual(capOpacity(full, opacity), drawn))
   })
 
   test(`${version}: share links are recognised`, async () => {
@@ -75,7 +81,30 @@ for (const version of ['next', 'v1']) {
     assert.equal(session.layers[0].visible, false)
     assert.equal(server.saved.length, 0)
     assert.equal((await openSession()).session.layers[0].visible, false) // remembered
-    await assert.rejects(session.change('a', { opacity: 0.5 }), /edit key/)
+  })
+
+  test(`${version}: without a key, opacity stays on this device`, async () => {
+    const server = fakeGeoLayers()
+    const { session } = await openSession()
+    await session.change('a', { opacity: 0.5 })
+    assert.equal(session.layers[0].opacity, 0.5)
+    assert.equal(server.saved.length, 0)
+    assert.equal((await openSession()).session.layers[0].opacity, 0.5) // remembered
+    await session.change('a', { opacity: null })
+    assert.equal(session.layers[0].opacity, null) // what the link says
+    await assert.rejects(session.change('a', { opacity: 7 }), /0 to 1/)
+    await assert.rejects(session.change('a', { opacity: NaN }), /0 to 1/)
+  })
+
+  test(`${version}: a single-layer link's key saves labels, not opacity`, async () => {
+    const server = fakeGeoLayers()
+    server.kind = 'layer'
+    const { session } = await openSession('glk_ok')
+    await session.change('a', { opacity: 0.5 })
+    assert.equal(server.saved.length, 0)
+    await session.change('a', { show_labels: false })
+    assert.deepEqual(server.saved, [{ a: { show_labels: false } }])
+    assert.equal(session.layers[0].opacity, 0.5)
   })
 
   test(`${version}: with a key, switches are saved to GeoLayers`, async () => {

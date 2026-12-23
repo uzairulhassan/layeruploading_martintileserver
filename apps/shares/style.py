@@ -112,7 +112,7 @@ def _layer_meta(layer: LayerInfo, entry: dict, style: dict, ids: list[str]) -> d
         "order": entry["order"],
         **display,
         "opacity": entry["opacity"],
-        "effective_opacity": effective_opacity(entry["opacity"], layer.style),
+        "effective_opacity": effective_opacity(layer, style, entry["opacity"]),
         **layer_capabilities(layer, style, label_config),
         "label_field": (label_config.get("field") or "").strip(),
         "attribute_schema": layer.attribute_schema or [],

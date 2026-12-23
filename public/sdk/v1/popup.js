@@ -13,11 +13,6 @@ const SKIP_FEATURE_KEYS = new Set([
   'objectid',
   'object_id',
   'id',
-  'kml_color',
-  'kml_stroke',
-  'kml_width',
-  'kml_fill',
-  'kml_outline',
 ])
 
 const MAX_POPUP_FIELDS = 8

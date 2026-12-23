@@ -5,7 +5,6 @@
 
 export const storageKeys = {
   shareUrl: 'geotrak.maps.shareUrl',
-  rawTiles: 'geotrak.maps.rawTiles',
   editKey: (token) => `geotrak.maps.editKey.${token}`,
   display: (token) => `geotrak.maps.display.${token}`,
 }

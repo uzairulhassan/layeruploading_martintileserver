@@ -1,5 +1,5 @@
 import { h } from './dom.js'
-import { isTileTemplate, parseShareUrl } from './share-client.js'
+import { parseShareUrl } from './share-client.js'
 import { readText, storageKeys } from './storage.js'
 
 const LOGO = new URL('geotrak-logo.png', import.meta.url).href
@@ -15,54 +15,27 @@ const KEY_NOTES = {
 let dialogs = 0
 
 /**
- * Paste a share link (and its edit key), or a raw ``{z}/{x}/{y}`` tile URL.
+ * Paste a share link and its edit key.
  * ``fixedUrl`` / ``fixedKey``: the host app set them, so they can't be changed here.
- * ``onOpen(url, editKey, raw)`` opens a link; ``raw`` is ``{ sourceLayer, geometry }`` for
- * a raw tile URL and ``null`` for a share link.
+ * ``onOpen(url, editKey)`` opens a link.
  */
 export class SettingsDialog {
-  constructor({ url, editKey, raw, fixedUrl, fixedKey, onOpen, onClear, onStatus, onClose }) {
-    Object.assign(this, { fixedKey, onOpen, onClear, onStatus, onClose })
+  constructor({ url, editKey, fixedUrl, fixedKey, onOpen, onClear, onStatus, onClose }) {
+    Object.assign(this, { onOpen, onClear, onStatus, onClose })
     const id = `geolayers-settings-${++dialogs}`
     const field = (name, label, control) => {
       control.id = `${id}-${name}`
       return [h('label', { for: control.id }, label), control]
     }
-    const text = (placeholder, value) => h('input', { type: 'text', placeholder, value, spellcheck: 'false' })
 
-    this.url = text('https://…/s/…', url)
+    this.url = h('input', { type: 'text', placeholder: 'https://…/s/…', value: url, spellcheck: 'false' })
     this.url.disabled = fixedUrl
     this.key = h('input', { type: 'password', placeholder: 'glk_…', value: editKey, autocomplete: 'off', spellcheck: 'false' })
-    this.sourceLayer = text('e.g. layer_abc123…', raw.sourceLayer)
-    this.geometry = h(
-      'select',
-      {},
-      [['line', 'Line'], ['circle', 'Point'], ['fill', 'Polygon']].map(([value, label]) =>
-        h('option', { value, selected: value === raw.geometry }, label),
-      ),
-    )
     this.closeButton = h('button', { type: 'button', class: 'modal-close-trigger', 'aria-label': 'Close', onclick: onClose }, '✕')
     this.keyNote = h('p', { class: 'field-hint' })
     this.statusBox = h('div')
     this.token = parseShareUrl(url)?.token
     this.url.addEventListener('input', () => this.onUrlInput())
-
-    this.advanced = h(
-      'div',
-      { class: 'advanced-panel' },
-      h('p', { class: 'field-hint' }, 'Only for a raw {z}/{x}/{y} vector tile URL, not a share link.'),
-      h(
-        'div',
-        { class: 'config-form-row' },
-        h('div', { class: 'config-form-field' }, field('source-layer', 'Source layer', this.sourceLayer)),
-        h('div', { class: 'config-form-field' }, field('geometry', 'Draw as', this.geometry)),
-      ),
-    )
-    this.advancedToggle = h('button', {
-      type: 'button',
-      class: 'advanced-toggle',
-      onclick: () => this.showAdvanced(this.advanced.hidden),
-    })
 
     this.node = h(
       'div',
@@ -95,8 +68,6 @@ export class SettingsDialog {
           field('url', 'Share link', this.url),
           !fixedKey && field('key', ['Edit key ', h('span', { class: 'field-optional' }, '(optional)')], this.key),
           this.keyNote,
-          this.advancedToggle,
-          this.advanced,
           h(
             'div',
             { class: 'actions' },
@@ -107,19 +78,12 @@ export class SettingsDialog {
         this.statusBox,
       ),
     )
-    this.showAdvanced(Boolean(url && !this.token))
   }
 
   /** Keyboard focus moves into the dialog, so Escape closes it. */
   focus() {
     const first = this.url.disabled ? this.closeButton : this.url
     first.focus()
-  }
-
-  showAdvanced(open) {
-    this.advanced.hidden = !open
-    this.advancedToggle.textContent = open ? 'Hide advanced' : 'Advanced · raw tile URL'
-    this.advancedToggle.setAttribute('aria-expanded', String(open))
   }
 
   onUrlInput() {
@@ -133,10 +97,7 @@ export class SettingsDialog {
   /** Follow the open link's state while the dialog is shown. */
   update(session) {
     this.session = session
-    const isLink = Boolean(this.token)
-    this.key.disabled = !isLink
-    this.sourceLayer.disabled = isLink
-    this.geometry.disabled = isLink
+    this.key.disabled = !this.token
     this.keyNote.textContent =
       session.link && session.url === this.url.value.trim()
         ? KEY_NOTES[session.keyState]
@@ -159,14 +120,9 @@ export class SettingsDialog {
     if (!url) {
       this.clear()
     } else if (parseShareUrl(url)) {
-      this.onOpen(url, this.key.value.trim(), null)
-    } else if (!isTileTemplate(url)) {
-      this.onStatus('error', 'Paste a GeoLayers share link (…/s/<token>) or a {z}/{x}/{y} tile URL.')
-    } else if (!this.sourceLayer.value.trim()) {
-      this.showAdvanced(true)
-      this.onStatus('error', 'For a raw tile URL, enter the source layer name below.')
+      this.onOpen(url, this.key.value.trim())
     } else {
-      this.onOpen(url, '', { sourceLayer: this.sourceLayer.value.trim(), geometry: this.geometry.value })
+      this.onStatus('error', 'Paste a GeoLayers share link (…/s/<token>).')
     }
   }
 }

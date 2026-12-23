@@ -4,7 +4,7 @@
  *   GeoLayers.createMap(element, { shareUrl, editKey })  a ready-made map
  *   GeoLayers.attach(map, { shareUrl, editKey })         layers on the app's own MapLibre map
  *
- * Both return a promise of a handle. Options and methods: integration/README.md.
+ * Both return a promise of a handle. Options and methods: README.md.
  * This file only loads main.js, so a page that never opens a map downloads almost nothing.
  */
 ;(() => {

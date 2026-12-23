@@ -66,9 +66,9 @@ export class LayerPanel {
     this.toggle.setAttribute('aria-expanded', String(!collapsed))
   }
 
-  /** ``state`` is ``{ title, layers, saving, canSetOpacity }``. Redraws only what a user would notice. */
+  /** ``state`` is ``{ title, layers, note }``. Redraws only what a user would notice. */
   update(state) {
-    this.state = state
+    this.latest = state
     const key = JSON.stringify(state)
     if (this.dragging || key === this.shown) return // a drag finishes first
     this.shown = key
@@ -76,11 +76,18 @@ export class LayerPanel {
     this.node.hidden = !state.layers.length
     this.title.textContent = state.title || 'Layers'
     this.title.title = state.title || ''
-    this.note.textContent = state.saving ? 'Changes are saved to GeoLayers.' : 'Changes stay on this device.'
+    this.note.textContent = state.note
 
     const focused = this.list.contains(document.activeElement) ? document.activeElement.dataset.control : null
     this.list.replaceChildren(...[...state.layers].reverse().map((layer) => this.row(layer)))
     if (focused) this.list.querySelector(`[data-control="${CSS.escape(focused)}"]`)?.focus()
+  }
+
+  /** Show what changed during the drag. */
+  endDrag() {
+    if (!this.dragging) return
+    this.dragging = false
+    this.update(this.latest)
   }
 
   row(layer) {
@@ -118,13 +125,13 @@ export class LayerPanel {
           layer.has_labels && chip('Labels', 'show_labels'),
           layer.has_icons && chip('Icons', 'show_icons'),
         ),
-      this.state.canSetOpacity && this.opacity(layer, change),
+      this.opacity(layer, change),
       layer.visible && layer.legend && legend(layer.legend),
     )
   }
 
   opacity(layer, change) {
-    // Unset opacity draws at the layer's own style opacity; GeoLayers sends that as effective_opacity.
+    // While no opacity is set, GeoLayers sends what the layer is drawn at as effective_opacity.
     const value = layer.opacity ?? layer.effective_opacity ?? 1
     const percent = h('span', { class: 'layer-row-pct' }, `${Math.round(value * 100)}%`)
     const slider = h('input', {
@@ -144,6 +151,9 @@ export class LayerPanel {
         this.dragging = false
         change({ opacity: Number(slider.value) })
       },
+      // A drag that ends where it began has no change event.
+      onpointerup: () => setTimeout(() => this.endDrag()),
+      onpointercancel: () => setTimeout(() => this.endDrag()),
     })
     return h('div', { class: 'layer-row-opacity' }, slider, percent)
   }

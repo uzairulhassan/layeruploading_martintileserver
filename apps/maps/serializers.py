@@ -77,8 +77,8 @@ class MapLayerSerializer(serializers.ModelSerializer):
         return required_icons
 
     def get_effective_opacity(self, obj):
-        """Map opacity when set, else the layer's own style opacity (what the map draws)."""
-        return effective_opacity(obj.opacity, obj.layer.style)
+        """Map opacity when set, else what the layer is drawn at."""
+        return effective_opacity(obj.layer, self._merged_style(obj), obj.opacity)
 
     def get_has_labels(self, obj):
         return self._capabilities(obj)["has_labels"]

@@ -3,7 +3,7 @@
  * Knows nothing about maps or the page; ``onChange`` fires after every change of state.
  */
 import { documentLayers, loadLocalOverrides, saveLocalOverrides, savableFields, withOverrides } from './layer-state.js'
-import { ShareLinkError, fetchDisplay, fetchShareDocument, isTileTemplate, parseShareUrl, saveDisplay } from './share-client.js'
+import { ShareLinkError, fetchDisplay, fetchShareDocument, parseShareUrl, saveDisplay } from './share-client.js'
 
 /** Revoked, blocked or expired. Anything else (offline, a restart, 429) may pass, so the map stays. */
 const GONE = new Set([403, 404, 410])
@@ -36,7 +36,6 @@ export class ShareSession {
   reset() {
     this.url = ''
     this.link = null // parsed share link
-    this.raw = null // { sourceLayer, geometry } while a raw tile URL is open
     this.doc = null
     this.key = ''
     this.keyState = 'none' // none | checking | valid | invalid | unchecked
@@ -84,28 +83,20 @@ export class ShareSession {
     this.onError(error)
   }
 
-  /**
-   * Open a share link, or a raw tile URL with ``rawTiles`` (``{ sourceLayer, geometry }``).
-   * An empty ``url`` closes. Opening what is already open changes nothing.
-   */
-  open(url, rawTiles) {
-    const link = parseShareUrl(url)
-    const raw = !link && isTileTemplate(url) && rawTiles?.sourceLayer ? rawTiles : null
-    if (url === this.url && JSON.stringify(raw) === JSON.stringify(this.raw)) return
+  /** Open a share link. An empty ``url`` closes. Opening what is already open changes nothing. */
+  open(url) {
+    if (url === this.url) return
     this.reset()
     this.url = url
-    this.link = link
-    this.raw = raw
+    this.link = parseShareUrl(url)
     if (!url) {
       this.setStatus('', '')
     } else if (this.link) {
       this.localOverrides = loadLocalOverrides(this.link.token)
       this.setStatus('', 'Opening…')
       this.load()
-    } else if (raw) {
-      this.setStatus('success', 'Tiles opened.')
     } else {
-      this.report(new Error('This is not a GeoLayers share link. For raw tiles, use Advanced and name the source layer.'))
+      this.report(new Error('This is not a GeoLayers share link.'))
     }
   }
 
@@ -207,20 +198,19 @@ export class ShareSession {
   /**
    * Change switches of one layer: ``{ visible?, show_labels?, show_icons?, opacity? }``.
    * Resolves once saved (or kept on this device); rejects, and reverts, when a save fails.
+   * ``opacity: null`` is the layer's own opacity; kept on this device, it is what the link says.
    */
   async change(layerId, patch) {
     if (!this.layers.some((layer) => layer.id === layerId)) throw new Error(`Layer ${layerId} is not part of this link.`)
+    if (patch.opacity !== undefined && patch.opacity !== null && !(patch.opacity >= 0 && patch.opacity <= 1)) {
+      throw new Error('Opacity must be a number from 0 to 1, or null.')
+    }
     const { savable, link, key } = this
     const { signal } = this.opened
     const pick = (saved) => Object.fromEntries(Object.entries(patch).filter(([field]) => savable.includes(field) === saved))
     const toSave = pick(true)
     const toKeep = pick(false)
 
-    if ('opacity' in toKeep) {
-      const error = new Error('Opacity can only be changed with the edit key of a map link.')
-      this.report(error)
-      throw error
-    }
     if (Object.keys(toKeep).length) {
       this.localOverrides = mergeOverride(this.localOverrides, layerId, toKeep)
       saveLocalOverrides(link.token, this.localOverrides)

@@ -44,9 +44,6 @@ export function parseShareUrl(raw) {
   }
 }
 
-/** A raw vector tile URL template (``…/{z}/{x}/{y}…``), as opposed to a share link. */
-export const isTileTemplate = (url) => /\{z\}/.test(url) && /\{x\}/.test(url) && /\{y\}/.test(url)
-
 const STATUS_MESSAGES = {
   403: 'This link has been blocked.',
   404: 'This link does not exist or was revoked.',

@@ -10,7 +10,7 @@ import { LayerPanel } from './panel.js'
 import { FeaturePopup } from './popup.js'
 import { ShareSession } from './session.js'
 import { SettingsDialog } from './settings.js'
-import { readObject, readText, storageKeys, writeObject, writeText } from './storage.js'
+import { readText, storageKeys, writeText } from './storage.js'
 
 const LOGO = new URL('geotrak-logo.png', import.meta.url).href
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right']
@@ -44,9 +44,10 @@ function boundsOf(raw) {
   return maxx > minx && maxy > miny ? [[minx, miny], [maxx, maxy]] : null
 }
 
-function rememberedRawTiles() {
-  const saved = readObject(storageKeys.rawTiles)
-  return { sourceLayer: String(saved.sourceLayer || ''), geometry: String(saved.geometry || 'line') }
+function savingNote({ editing, kind }) {
+  if (!editing) return 'Changes stay on this device.'
+  if (kind === 'map') return 'Changes are saved to GeoLayers.'
+  return 'Labels and icons are saved to GeoLayers. Other changes stay on this device.'
 }
 
 export class Viewer {
@@ -113,12 +114,12 @@ export class Viewer {
   openFromOptions() {
     const { shareUrl, editKey } = this.options
     const remembered = shareUrl === undefined && this.ownsMap
-    this.open((remembered ? readText(storageKeys.shareUrl) : shareUrl) || '', editKey, remembered ? rememberedRawTiles() : null)
+    this.open((remembered ? readText(storageKeys.shareUrl) : shareUrl) || '', editKey)
   }
 
-  open(url, editKey, raw) {
+  open(url, editKey) {
     if (url !== this.session.url) this.popup?.close()
-    this.session.open(url, raw)
+    this.session.open(url)
     const token = this.session.link?.token
     this.session.setKey(editKey ?? (this.ownsMap && token ? readText(storageKeys.editKey(token)) : ''))
   }
@@ -208,17 +209,16 @@ export class Viewer {
     this.dialog = new SettingsDialog({
       url: this.session.url,
       editKey: editKey === undefined ? this.session.key : '',
-      raw: rememberedRawTiles(),
       fixedUrl: shareUrl !== undefined,
       fixedKey: editKey !== undefined,
-      onOpen: (url, key, raw) => {
-        this.openPasted(url, key, raw)
+      onOpen: (url, key) => {
+        this.openPasted(url, key)
         this.closeSettings()
       },
       onClear: () => {
         this.session.forgetLocalChanges()
         if (this.session.link && editKey === undefined) writeText(storageKeys.editKey(this.session.link.token), '')
-        this.openPasted('', '', null)
+        this.openPasted('', '')
         this.session.setStatus('warning', 'Cleared. Showing the basemap only.')
       },
       onStatus: (type, message) => this.session.setStatus(type, message),
@@ -236,11 +236,10 @@ export class Viewer {
   }
 
   /** Open what the user pasted, and remember it on this device. */
-  openPasted(url, key, raw) {
+  openPasted(url, key) {
     writeText(storageKeys.shareUrl, url)
-    if (raw) writeObject(storageKeys.rawTiles, raw)
     this.framedToken = '' // reopening a link frames it again
-    this.open(url, this.options.editKey ?? key, raw)
+    this.open(url, this.options.editKey ?? key)
     if (this.session.link && this.options.editKey === undefined) writeText(storageKeys.editKey(this.session.link.token), key)
     this.options.onShareUrlChange?.(url)
   }
@@ -250,15 +249,17 @@ export class Viewer {
   render() {
     const { session, options } = this
     if (!options) return
-    const { doc, layers, editing, status } = session
+    const { doc, layers, status } = session
 
-    if (session.raw) this.overlay.showRawTiles(session.url, session.raw)
-    else if (doc) this.overlay.showDocument(doc, layers)
-    else this.overlay.clear()
-    if (!doc && !session.raw) this.popup?.close()
-    if (doc) this.frame(doc)
+    if (doc) {
+      this.overlay.showDocument(doc, layers)
+      this.frame(doc)
+    } else {
+      this.overlay.clear()
+      this.popup?.close()
+    }
 
-    this.panel.update({ title: doc?.name, layers, saving: editing, canSetOpacity: editing && session.kind === 'map' })
+    this.panel.update({ title: doc?.name, layers, note: savingNote(session) })
     if (this.ownsMap) {
       this.basemapButtons.forEach((button, i) =>
         button.classList.toggle('basemap-chip-active', BASEMAPS[i].id === this.basemap),

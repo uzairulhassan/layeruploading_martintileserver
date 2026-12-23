@@ -1,7 +1,5 @@
 import { ensureGeoLayersIcons } from './icons.js'
-import { roleVisible } from './layer-state.js'
-
-const RAW_COLOR = '#686d75'
+import { capOpacity, roleVisible } from './layer-state.js'
 
 const layerIdOf = (spec) => spec.metadata?.['geolayers:layer_id'] || ''
 const roleOf = (spec) => spec.metadata?.['geolayers:role'] || ''
@@ -15,10 +13,18 @@ function structure(spec) {
   return rest
 }
 
+/** The style layer drawn at ``opacity``; ``null`` keeps what the document says. */
+function atOpacity(spec, opacity) {
+  const full = spec.metadata['geolayers:full_opacity']
+  if (!full || (opacity ?? null) === null) return spec
+  const capped = Object.entries(full).map(([property, value]) => [property, capOpacity(value, opacity)])
+  return { ...spec, paint: { ...spec.paint, ...Object.fromEntries(capped) } }
+}
+
 let overlays = 0
 
 /**
- * Draws one share document (or raw tiles) on one MapLibre map and keeps it in step with
+ * Draws one share document on one MapLibre map and keeps it in step with
  * later documents and switches. The map may belong to the host app, so:
  * ids are prefixed, layers keep their place under what the host draws above them, and
  * everything is drawn again if the host replaces the map's style.
@@ -29,7 +35,7 @@ export class Overlay {
     this.map = map
     this.options = options
     this.prefix = `geolayers-${++overlays}-`
-    this.wanted = null // { doc, layers } or { raw }
+    this.wanted = null // { doc, layers }
     this.lastAbove = undefined
     this.forget()
     this.onStyle = () => {
@@ -64,12 +70,6 @@ export class Overlay {
     this.draw()
   }
 
-  /** A plain vector tile URL (not a share link): one grey layer, no styling or switches. */
-  showRawTiles(url, { sourceLayer, geometry }) {
-    this.wanted = { raw: { url, sourceLayer, geometry } }
-    this.draw()
-  }
-
   clear() {
     this.wanted = null
     const styleLayers = this.styleLayers()
@@ -80,8 +80,7 @@ export class Overlay {
     const styleLayers = this.styleLayers()
     if (!styleLayers) return // drawn on the next style event
     if (!this.isDrawn()) this.forget()
-    if (this.wanted.raw) this.drawRaw(this.wanted.raw, styleLayers)
-    else this.drawDocument(this.wanted.doc, styleLayers)
+    this.drawDocument(this.wanted, styleLayers)
   }
 
   /** The host layer to stay below: the ``beforeId`` option, else whatever was above us last time. */
@@ -102,12 +101,13 @@ export class Overlay {
     this.forget()
   }
 
-  /** The document's vector sources and layers, with our ids and the host's label font. */
-  prepare(doc) {
+  /** The document's vector sources and layers, with our ids, the switches' opacity and the host's label font. */
+  prepare({ doc, layers }) {
     const { labelFont } = this.options()
     const sources = Object.entries(doc.sources || {}).filter(([, source]) => source?.type === 'vector')
+    const opacities = new Map(layers.map((layer) => [layer.id, layer.opacity]))
     const specs = doc.layers.filter(isDrawn).map((spec) => ({
-      ...spec,
+      ...atOpacity(spec, opacities.get(layerIdOf(spec))),
       id: this.prefix + spec.id,
       source: this.prefix + spec.source,
       ...(labelFont && spec.layout?.['text-font'] ? { layout: { ...spec.layout, 'text-font': labelFont } } : {}),
@@ -119,9 +119,9 @@ export class Overlay {
    * A new revision that only changes paint or switches is applied in place; anything
    * structural (layers added, removed, reordered) is drawn again.
    */
-  drawDocument(doc, styleLayers) {
+  drawDocument({ doc, layers }, styleLayers) {
     const { map } = this
-    const { sources, specs } = this.prepare(doc)
+    const { sources, specs } = this.prepare({ doc, layers })
     const sourcesKey = JSON.stringify(sources)
     const sameShape =
       sourcesKey === this.sourcesKey &&
@@ -157,8 +157,12 @@ export class Overlay {
       .forEach((key) => map.setLayoutProperty(after.id, key, after.layout?.[key]))
   }
 
-  /** Lines and points are thin: an invisible wider layer takes their clicks. */
+  /** A polygon takes its own clicks. Lines and points are thin: an invisible wider layer takes theirs. */
   addHitLayer(spec, above) {
+    if (spec.type === 'fill') {
+      this.hitOwner.set(spec.id, layerIdOf(spec))
+      return
+    }
     const isLine = spec.type === 'line'
     if (!isLine && !isPointMarker(spec)) return
     // A point layer draws as dot + icon (+ plain dot); they share one hit area.
@@ -185,38 +189,16 @@ export class Overlay {
     this.hitOwner.forEach((owner, id) => show(id, Boolean(switches.get(owner)?.visible)))
   }
 
-  drawRaw({ url, sourceLayer, geometry }, styleLayers) {
-    const sourcesKey = JSON.stringify({ url, sourceLayer, geometry })
-    if (sourcesKey === this.sourcesKey) return
-    const { map } = this
-    this.remove(styleLayers)
-    const above = this.layerAbove()
-    const source = `${this.prefix}raw`
-    map.addSource(source, { type: 'vector', tiles: [url], minzoom: 0, maxzoom: 22 })
-    const add = (type, paint, layout = {}) => {
-      const id = `${source}-${type}`
-      map.addLayer({ id, type, source, 'source-layer': sourceLayer, paint, layout }, above)
-      this.hitOwner.set(id, '')
-    }
-    if (geometry === 'circle') {
-      add('circle', { 'circle-color': RAW_COLOR, 'circle-radius': 5, 'circle-opacity': 0.85 })
-    } else if (geometry === 'fill') {
-      add('fill', { 'fill-color': RAW_COLOR, 'fill-opacity': 0.35 })
-      add('line', { 'line-color': RAW_COLOR, 'line-width': 1.5 })
-    } else {
-      add('line', { 'line-color': RAW_COLOR, 'line-width': 2 }, { 'line-cap': 'round', 'line-join': 'round' })
-    }
-    this.sourceIds = [source]
-    this.sourcesKey = sourcesKey
-  }
-
-  /** ``{ properties, info }`` of the topmost feature at a screen point, or ``null``. */
+  /**
+   * ``{ properties, info }`` of the feature at a screen point, or ``null``: the topmost
+   * line or point, else the topmost polygon, so a polygon never blocks what it covers.
+   */
   featureAt(point) {
     const ids = [...this.hitOwner.keys()].filter((id) => this.map.getLayer(id))
-    const feature = ids.length ? this.map.queryRenderedFeatures(point, { layers: ids })[0] : null
+    const found = ids.length ? this.map.queryRenderedFeatures(point, { layers: ids }) : []
+    const feature = found.find(({ layer }) => layer.type !== 'fill') || found[0]
     if (!feature) return null
-    const { raw, layers } = this.wanted
-    const info = raw ? { name: raw.sourceLayer } : layers.find((layer) => layer.id === this.hitOwner.get(feature.layer.id))
+    const info = this.wanted.layers.find((layer) => layer.id === this.hitOwner.get(feature.layer.id))
     return { properties: feature.properties, info: info || {} }
   }
 

@@ -65,6 +65,7 @@ MAPLIBRE_LABEL_FONT = ["Noto Sans Regular"]
 MAPBOX_LABEL_FONT = ["Open Sans Regular", "Arial Unicode MS Regular"]
 _DEFAULT_COLOR = "#0F2D53"
 _DEFAULT_STROKE = "#0a2140"
+_FILL_OPACITY = 0.45  # polygons without an opacity of their own
 
 # Labels are available from city overview; collision + small size keep them tidy.
 _LABEL_MINZOOM = 9
@@ -126,40 +127,45 @@ def _density_profile(feature_count: object) -> dict:
     }
 
 
-def _point_opacity_bounds(layer_opacity: object, density: dict) -> tuple[float, float]:
-    """``(far, near)`` point opacity, capped by the layer's own opacity when set."""
+def _clean_opacity(value: object) -> float | None:
+    """A saved opacity as a number from 0 to 1, or ``None`` when there is none."""
+    try:
+        return max(0.0, min(1.0, float(value)))
+    except (TypeError, ValueError):
+        return None
+
+
+def cap_opacity(full, opacity: float):
+    """``full`` (a number, or a zoom interpolate of numbers) with no value above ``opacity``.
+
+    The map script does the same in the browser (``public/sdk/*/layer-state.js``);
+    sdk_tests/opacity.json checks both.
+    """
+    if isinstance(full, list):
+        return [min(part, opacity) if i >= 4 and i % 2 == 0 else part for i, part in enumerate(full)]
+    return min(full, opacity)
+
+
+def _point_opacity(density: dict):
+    """Softer at city overview for dense tiers; full strength when zoomed in."""
     near = density["point_opacity_near"]
-    far = density["point_opacity_far"]
-    if layer_opacity is not None:
-        try:
-            cap = max(0.0, min(1.0, float(layer_opacity)))
-        except (TypeError, ValueError):
-            cap = near
-        near = min(near, cap)
-        far = min(far, cap)
-    return round(far, 3), round(near, 3)
-
-
-def _point_opacity_paint(layer_opacity: object, density: dict):
-    """Softer at city overview for dense tiers; full (capped) strength when zoomed in."""
-    far, near = _point_opacity_bounds(layer_opacity, density)
-    if density["tier"] in ("sparse", "medium") or abs(near - far) < 0.02:
+    if density["tier"] in ("sparse", "medium"):
         return near
-    return _zoom_interpolate(8, far, 11, round((far + near) / 2, 3), 14, near)
+    return _zoom_interpolate(8, density["point_opacity_far"], 14, near)
 
 
-def _dot_opacity_paint(layer_opacity: object, density: dict):
+def _dot_opacity(density: dict):
     """Dot opacity: overview strength, then fade out as the icon fades in."""
-    far, near = _point_opacity_bounds(layer_opacity, density)
     icon_zoom = density["icon_zoom"]
-    return _zoom_interpolate(8, far, icon_zoom - _ICON_FADE_ZOOMS, near, icon_zoom, 0)
+    return _zoom_interpolate(
+        8, density["point_opacity_far"], icon_zoom - _ICON_FADE_ZOOMS, density["point_opacity_near"], icon_zoom, 0
+    )
 
 
-def _icon_opacity_paint(layer_opacity: object, density: dict):
-    """Icon opacity: fade in over the switch window, then hold full (capped) strength."""
-    _far, near = _point_opacity_bounds(layer_opacity, density)
+def _icon_opacity(density: dict):
+    """Icon opacity: fade in over the switch window, then hold full strength."""
     icon_zoom = density["icon_zoom"]
-    return _zoom_interpolate(icon_zoom - _ICON_FADE_ZOOMS, 0, icon_zoom, near)
+    return _zoom_interpolate(icon_zoom - _ICON_FADE_ZOOMS, 0, icon_zoom, density["point_opacity_near"])
 
 
 def _icon_size_curve(icon_zoom: int) -> list:
@@ -638,12 +644,30 @@ def role_visible(role: str, display: dict) -> bool:
     return True
 
 
-def effective_opacity(opacity, style: dict | None) -> float:
-    """The opacity a layer is drawn at: ``opacity`` when set, else the style's own (default 1)."""
+def _set_opacity(opacity: object, style: dict) -> float | None:
+    """The opacity someone chose: the map's when set, else the style's; ``None`` = automatic."""
     if opacity is not None:
-        return float(opacity)
-    value = (style or {}).get("opacity")
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 1.0
+        return _clean_opacity(opacity)
+    # KML source colours already include alpha, so the style's opacity is not applied on top.
+    if style.get("useSourceColors") and not _color_by_active(style):
+        return 1.0
+    return _clean_opacity(style.get("opacity"))
+
+
+def _automatic_opacity(geometry_type: str, density: dict) -> float:
+    if geometry_type in (LayerInfo.GeometryType.POINT, LayerInfo.GeometryType.MULTIPOINT):
+        return 1.0
+    if geometry_type in (LayerInfo.GeometryType.LINESTRING, LayerInfo.GeometryType.MULTILINESTRING):
+        return density["line_opacity"]
+    return _FILL_OPACITY
+
+
+def effective_opacity(layer: LayerInfo, style: dict, opacity: object) -> float:
+    """What an opacity slider shows: the opacity ``layer`` is drawn at with ``style`` and a map's ``opacity``."""
+    chosen = _set_opacity(opacity, style)
+    if chosen is not None:
+        return chosen
+    return _automatic_opacity(layer.geometry_type or "", _density_profile(layer.feature_count))
 
 
 def layer_capabilities(layer: LayerInfo, style: dict, label_config: dict) -> dict:
@@ -699,16 +723,7 @@ def build_layer_paint_layers(
     color = _normalize_hex(style.get("color"), _DEFAULT_COLOR)
     stroke_color = _normalize_hex(style.get("strokeColor"), _DEFAULT_STROKE)
     stroke_width = style.get("strokeWidth")
-    # Map-level opacity wins when set. KML source colours already include alpha,
-    # so skip layer opacity on top of them unless the map sets opacity explicitly.
-    if opacity is not None:
-        layer_opacity = opacity
-    elif style.get("useSourceColors") and not _color_by_active(style):
-        layer_opacity = 1
-    elif style.get("opacity") is not None:
-        layer_opacity = style.get("opacity")
-    else:
-        layer_opacity = None
+    layer_opacity = _set_opacity(opacity, style)
 
     fill_color = _color_expression(style, fallback=color, kml_column="kml_color")
     outline_color = _color_expression(style, fallback=stroke_color, kml_column="kml_stroke")
@@ -716,10 +731,20 @@ def build_layer_paint_layers(
     required_icons: list[str] = []
     line_density = density["line_scale"]
 
-    def add(role: str, suffix: str, spec: dict):
+    def add(role: str, suffix: str, spec: dict, *, opacity_of: str = "", full=1, unset=None):
+        """``opacity_of`` is the paint property the layer's opacity controls: ``full`` is what it
+        is at 100%, ``unset`` what it is while no opacity is set (default ``full``)."""
         spec = {"id": f"{prefix}-{suffix}", "source": source_id, "source-layer": table, **spec}
         spec["layout"] = {"visibility": "visible" if role_visible(role, display) else "none", **spec.get("layout", {})}
         spec["metadata"] = {"geolayers:layer_id": str(layer.id), "geolayers:role": role}
+        if opacity_of:
+            if layer_opacity is not None:
+                value = cap_opacity(full, layer_opacity)
+            else:
+                value = full if unset is None else unset
+            spec["paint"][opacity_of] = value
+            # Lets a viewer show another opacity without asking for a new document.
+            spec["metadata"]["geolayers:full_opacity"] = {opacity_of: full}
         layers.append(spec)
 
     def plain_circle(role: str, suffix: str):
@@ -734,10 +759,11 @@ def build_layer_paint_layers(
                     # White ring keeps categorical colours readable on any basemap.
                     "circle-stroke-color": "#ffffff",
                     "circle-stroke-width": stroke_width if stroke_width is not None else 1.25,
-                    "circle-opacity": _point_opacity_paint(layer_opacity, density),
                     "circle-stroke-opacity": 1,
                 },
             },
+            opacity_of="circle-opacity",
+            full=_point_opacity(density),
         )
 
     def line_layout() -> dict:
@@ -761,10 +787,11 @@ def build_layer_paint_layers(
                         "circle-radius": _zoom_interpolate(*_DOT_RADIUS_CURVE),
                         "circle-stroke-color": "#ffffff",
                         "circle-stroke-width": 1,
-                        "circle-opacity": _dot_opacity_paint(layer_opacity, density),
                         "circle-stroke-opacity": _zoom_interpolate(fade_start, 1, icon_zoom, 0),
                     },
                 },
+                opacity_of="circle-opacity",
+                full=_dot_opacity(density),
             )
             # Zoomed in: the real icon, crossfading in over the dot.
             add(
@@ -781,19 +808,19 @@ def build_layer_paint_layers(
                     },
                     "paint": {
                         "icon-color": fill_color,
-                        "icon-opacity": _icon_opacity_paint(layer_opacity, density),
                         "icon-halo-color": "#ffffff",
                         "icon-halo-width": _zoom_interpolate(fade_start, 0.8, icon_zoom + 2, 1.4),
                         "icon-halo-blur": 0.35,
                     },
                 },
+                opacity_of="icon-opacity",
+                full=_icon_opacity(density),
             )
             # Icons switched off: the same points as plain dots at every zoom.
             plain_circle(ROLE_MARKER_PLAIN, "plain")
         else:
             plain_circle(ROLE_FEATURE, "circle")
     elif geom in (LayerInfo.GeometryType.LINESTRING, LayerInfo.GeometryType.MULTILINESTRING):
-        line_opacity = layer_opacity if layer_opacity is not None else density["line_opacity"]
         base_width = _feature_width(style, stroke_width if stroke_width is not None else 2)
         add(
             ROLE_FEATURE,
@@ -804,9 +831,10 @@ def build_layer_paint_layers(
                 "paint": {
                     "line-color": fill_color,
                     "line-width": _zoom_scaled_line_width(base_width, density_scale=line_density),
-                    "line-opacity": line_opacity,
                 },
             },
+            opacity_of="line-opacity",
+            unset=density["line_opacity"],
         )
     else:
         add(
@@ -816,9 +844,10 @@ def build_layer_paint_layers(
                 "type": "fill",
                 "paint": {
                     "fill-color": fill_color,
-                    "fill-opacity": layer_opacity if layer_opacity is not None else 0.45,
                 },
             },
+            opacity_of="fill-opacity",
+            unset=_FILL_OPACITY,
         )
         outline_base = _feature_width(style, stroke_width if stroke_width is not None else 1)
         add(
@@ -845,9 +874,10 @@ def build_layer_paint_layers(
                     "paint": {
                         "line-color": fill_color,
                         "line-width": _zoom_scaled_line_width(fallback_width, density_scale=line_density),
-                        "line-opacity": layer_opacity if layer_opacity is not None else density["line_opacity"],
                     },
                 },
+                opacity_of="line-opacity",
+                unset=density["line_opacity"],
             )
 
     label_field = (label_config.get("field") or "").strip()

@@ -1,7 +1,8 @@
 /**
- * Layer switches and the rule that turns them into map layer visibility.
- * Keep ``roleVisible`` in sync with ``role_visible`` in GeoLayers
- * (apps/layers/share_style.py); sdk_tests/role_visibility.json checks both.
+ * Layer switches and the rules that turn them into map layer visibility and opacity.
+ * Keep ``roleVisible`` and ``capOpacity`` in sync with ``role_visible`` and ``cap_opacity``
+ * in GeoLayers (apps/layers/share_style.py); role_visibility.json and opacity.json in
+ * sdk_tests check both sides.
  */
 import { readObject, storageKeys, writeObject } from './storage.js'
 
@@ -20,6 +21,12 @@ export function roleVisible(role, display) {
   return true
 }
 
+/** ``full`` (a number, or a zoom interpolate of numbers) with no value above ``opacity``. */
+export function capOpacity(full, opacity) {
+  if (!Array.isArray(full)) return Math.min(full, opacity)
+  return full.map((part, i) => (i >= 4 && i % 2 === 0 ? Math.min(part, opacity) : part))
+}
+
 /** Layer entries from the document metadata, in draw order (bottom first). */
 export function documentLayers(doc) {
   const layers = doc?.metadata?.['geolayers:layers']
@@ -30,7 +37,8 @@ export function documentLayers(doc) {
 export function withOverrides(layers, overrides) {
   return layers.map((layer) => {
     const override = overrides?.[layer.id]
-    return override ? { ...layer, ...override } : layer
+    if (!override) return layer
+    return { ...layer, ...override, opacity: override.opacity ?? layer.opacity }
   })
 }
 
