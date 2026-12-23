@@ -3,6 +3,7 @@
 .github
 .gitignore
 docs
+integration
 **/*.md
 
 # Credentials and local overrides

@@ -45,7 +45,7 @@ config/       Django settings and URLs
 templates/    HTML pages
 static/       CSS, JavaScript and images
 public/sdk/   Map script that displays share links
-integration/  React wrapper for the map script
+integration/  React wrapper for the map script and the integration guide (PDF)
 sdk_tests/    Tests for the map script
 scripts/      Release checks, deployment and map script release
 ```
