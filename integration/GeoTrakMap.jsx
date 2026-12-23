@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 
 /**
  * React wrapper for the hosted GeoLayers map. The map itself is loaded from GeoLayers, so
- * new features and fixes arrive without changing this file. Props and methods: README.md.
+ * new features and fixes arrive without changing this file.
  */
 const SDK_URL = 'http://139.162.60.105:8081/sdk/v1/geolayers.js'
 const RETRY_MS = 30000
