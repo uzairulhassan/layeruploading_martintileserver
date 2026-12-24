@@ -152,7 +152,7 @@ export class Viewer {
       h(
         'button',
         { type: 'button', class: 'settings-trigger', 'aria-label': 'Open settings', onclick: () => this.openSettings() },
-        h('span', { class: 'settings-icon', 'aria-hidden': 'true' }, '⚙'),
+        h('span', { class: 'settings-icon', 'aria-hidden': 'true' }),
       ),
     )
     this.noticeText = h('span')
@@ -171,7 +171,6 @@ export class Viewer {
             this.render()
           },
         },
-        '✕',
       ),
     )
   }

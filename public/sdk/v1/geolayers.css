@@ -19,25 +19,28 @@
 /* Fills its container: give the parent a height. */
 .map-screen {
   --geotrak-brand: #0f2d53;
-  --geotrak-brand-hover: #0c2547;
-  --geotrak-brand-subtle: #f4f7fa;
-  --geotrak-brand-border: #c5d4e4;
-  --geotrak-brand-border-soft: rgba(15, 45, 83, 0.18);
+  --geotrak-brand-hover: #1b4377;
   --geotrak-on-brand: #ffffff;
+  --geotrak-surface: rgba(255, 255, 255, 0.98);
+  --geotrak-soft: #e9f0f8;
+  --geotrak-subtle: #f4f7fb;
+  --geotrak-line: rgba(15, 45, 83, 0.1);
+  --geotrak-line-strong: rgba(15, 45, 83, 0.24);
   --geotrak-text: #0f2d53;
   --geotrak-text-muted: #5a6f8c;
-  --geotrak-success: #047857;
-  --geotrak-success-bg: #ecfdf5;
-  --geotrak-success-border: #a7f3d0;
-  --geotrak-warning: #c2410c;
-  --geotrak-warning-bg: #fff7ed;
-  --geotrak-warning-border: #fed7aa;
+  --geotrak-success: #04724d;
+  --geotrak-success-bg: #e8f7f0;
+  --geotrak-warning: #a8480a;
+  --geotrak-warning-bg: #fdf3e7;
   --geotrak-error: #b91c1c;
-  --geotrak-error-bg: #fef2f2;
-  --geotrak-error-border: #fecaca;
-  --geotrak-shadow: rgba(15, 45, 83, 0.12);
-  --geotrak-shadow-strong: rgba(15, 45, 83, 0.28);
-  --geotrak-backdrop: rgba(15, 45, 83, 0.45);
+  --geotrak-error-bg: #fdeeee;
+  --geotrak-shadow: 0 1px 2px rgba(15, 45, 83, 0.06), 0 10px 30px rgba(15, 45, 83, 0.14);
+  --geotrak-shadow-strong: 0 24px 64px rgba(15, 45, 83, 0.3);
+  --geotrak-backdrop: rgba(15, 45, 83, 0.38);
+  --geotrak-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --icon-settings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9'/%3E%3Ccircle cx='16' cy='7' r='2.8'/%3E%3Ccircle cx='8' cy='17' r='2.8'/%3E%3C/svg%3E");
   position: relative;
   width: 100%;
   height: 100%;
@@ -76,10 +79,98 @@
   font-family: inherit;
 }
 
+/* Undo what a host app sets on plain elements (`button { … }`, `li { … }`). The component's
+   own rules use two classes, so they win over these. */
+.map-screen {
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-align: left;
+  text-transform: none;
+}
+
+.map-screen :is(button, input) {
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  letter-spacing: inherit;
+  text-transform: none;
+}
+
+.map-screen :is(aside, form, h1, h3, img, label, li, p, ul) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-transform: none;
+}
+
 .map-screen .map-view {
   width: 100%;
   height: 100%;
 }
+
+.map-screen :is(button, input):focus-visible {
+  outline: 2px solid var(--geotrak-brand);
+  outline-offset: 2px;
+}
+
+@keyframes geolayers-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* --- Floating cards and round buttons --- */
+
+.map-screen :is(.map-brand, .basemap-switcher, .settings-trigger, .layer-panel-card) {
+  border: 1px solid var(--geotrak-line);
+  background: var(--geotrak-surface);
+  box-shadow: var(--geotrak-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  animation: geolayers-rise 0.5s var(--geotrak-ease) backwards;
+}
+
+.map-screen :is(.map-notice-close, .modal-close-trigger, .feature-popup-close, .layer-panel-toggle) {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--geotrak-text-muted);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.map-screen :is(.modal-close-trigger, .feature-popup-close, .layer-panel-toggle):hover {
+  background: var(--geotrak-soft);
+  color: var(--geotrak-brand);
+}
+
+.map-screen :is(.map-notice-close, .modal-close-trigger, .feature-popup-close, .layer-panel-toggle)::before,
+.map-screen .settings-icon {
+  content: '';
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  -webkit-mask: var(--icon-close) center / contain no-repeat;
+  mask: var(--icon-close) center / contain no-repeat;
+}
+
+/* --- Brand --- */
 
 .map-screen .map-brand {
   position: absolute;
@@ -88,19 +179,16 @@
   z-index: 500;
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.75rem 0.45rem 0.55rem;
-  border-radius: 0.65rem;
-  border: 1px solid var(--geotrak-brand-border-soft);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 8px 24px var(--geotrak-shadow);
-  backdrop-filter: blur(8px);
+  gap: 0.7rem;
+  height: 2.75rem;
+  padding: 0 1.1rem 0 0.9rem;
+  border-radius: 999px;
 }
 
 .map-screen .map-brand-logo {
-  height: 1.35rem;
   width: auto;
   max-width: 5.5rem;
+  height: 1.35rem;
   object-fit: contain;
 }
 
@@ -110,12 +198,15 @@
 }
 
 .map-screen .map-brand-title {
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  padding-left: 0.7rem;
+  border-left: 1px solid var(--geotrak-line-strong);
   color: var(--geotrak-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
   white-space: nowrap;
 }
+
+/* --- Basemaps --- */
 
 .map-screen .map-toolbar {
   position: absolute;
@@ -128,7 +219,7 @@
 }
 
 .map-screen .map-toolbar.at-top-left {
-  top: 4.25rem;
+  top: 4.5rem;
   left: 3.75rem;
 }
 
@@ -142,6 +233,39 @@
   bottom: 2.75rem;
 }
 
+.map-screen .basemap-switcher {
+  display: inline-flex;
+  gap: 0.15rem;
+  height: 2.75rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+}
+
+.map-screen .basemap-chip {
+  margin: 0;
+  padding: 0 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--geotrak-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.25s, color 0.2s;
+}
+
+.map-screen .basemap-chip:not(.basemap-chip-active):hover {
+  background: var(--geotrak-soft);
+  color: var(--geotrak-brand);
+}
+
+.map-screen .basemap-chip-active {
+  background: var(--geotrak-brand);
+  color: var(--geotrak-on-brand);
+}
+
+/* --- Settings --- */
+
 /* Above the map's attribution, which must stay readable. */
 .map-screen .settings-fab {
   position: absolute;
@@ -150,96 +274,29 @@
   z-index: 500;
 }
 
-/* Below the brand and basemap buttons, clear of the zoom buttons on the left. */
-.map-screen .map-notice {
-  position: absolute;
-  top: 4.25rem;
-  left: 50%;
-  z-index: 520;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  width: max-content;
-  max-width: min(28rem, calc(100% - 7rem));
-  padding: 0.6rem 0.7rem 0.6rem 0.85rem;
-  transform: translateX(-50%);
-  border: 1px solid var(--geotrak-error-border);
-  border-radius: 0.6rem;
-  background: var(--geotrak-error-bg);
-  color: var(--geotrak-error);
-  font-size: 0.82rem;
-  line-height: 1.35;
-  box-shadow: 0 8px 24px var(--geotrak-shadow);
-}
-
-.map-screen .map-notice-close {
-  flex-shrink: 0;
-  border: 0;
-  padding: 0 0.15rem;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
 .map-screen .settings-trigger {
+  display: inline-grid;
+  place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.7rem;
-  border: 1px solid var(--geotrak-brand-border);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 8px 20px var(--geotrak-shadow);
-  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
   color: var(--geotrak-brand);
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
 }
 
 .map-screen .settings-trigger:hover {
   background: var(--geotrak-brand);
-  border-color: var(--geotrak-brand);
   color: var(--geotrak-on-brand);
 }
 
 .map-screen .settings-icon {
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.map-screen .basemap-switcher {
-  display: inline-flex;
-  padding: 0.2rem;
-  border-radius: 999px;
-  background: rgba(15, 45, 83, 0.92);
-  box-shadow: 0 10px 25px var(--geotrak-shadow-strong);
-}
-
-.map-screen .basemap-chip {
-  border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.78rem;
-  font-weight: 500;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.map-screen .basemap-chip:hover {
-  color: var(--geotrak-on-brand);
-}
-
-.map-screen .basemap-chip-active {
-  background: var(--geotrak-on-brand);
-  color: var(--geotrak-brand);
+  width: 1.25rem;
+  height: 1.25rem;
+  -webkit-mask-image: var(--icon-settings);
+  mask-image: var(--icon-settings);
 }
 
 .map-screen .config-backdrop {
@@ -251,209 +308,232 @@
   justify-content: center;
   padding: 1rem;
   background: var(--geotrak-backdrop);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
 }
 
 .map-screen .config-modal {
   position: relative;
-  width: min(640px, 100%);
-  background: var(--geotrak-on-brand);
-  border: 1px solid var(--geotrak-brand-border);
-  border-radius: 0.95rem;
-  box-shadow: 0 30px 60px var(--geotrak-shadow-strong);
-  padding: 1.2rem;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 1.25rem;
+  width: min(30rem, 100%);
+  max-height: 100%;
+  padding: 1.6rem;
+  border-radius: 1.5rem;
+  background: #fff;
+  box-shadow: var(--geotrak-shadow-strong);
+  overflow: auto;
+  animation: geolayers-rise 0.45s var(--geotrak-ease);
 }
 
 .map-screen .modal-close-trigger {
   position: absolute;
-  top: 0.85rem;
-  right: 0.85rem;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.45rem;
-  border: 1px solid var(--geotrak-brand-border);
-  background: var(--geotrak-on-brand);
-  color: var(--geotrak-text-muted);
-  font-size: 1rem;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.map-screen .modal-close-trigger:hover {
-  background: var(--geotrak-brand-subtle);
-  color: var(--geotrak-text);
+  top: 1.1rem;
+  right: 1.1rem;
+  width: 2.1rem;
+  height: 2.1rem;
 }
 
 .map-screen .panel-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  padding-right: 2rem;
+  padding-right: 2.25rem;
 }
 
 .map-screen .panel-header-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
+  display: grid;
+  gap: 1.1rem;
 }
 
 .map-screen .panel-header-logo {
-  height: 1.75rem;
   width: auto;
   max-width: 7rem;
+  height: 1.75rem;
   object-fit: contain;
 }
 
 .map-screen .panel-header h1 {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
   color: var(--geotrak-text);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .map-screen .panel-header p {
-  margin: 0;
-  font-size: 0.88rem;
+  margin: 0.15rem 0 0;
   color: var(--geotrak-text-muted);
+  font-size: 0.875rem;
 }
 
-/* Resets what a host app's own ``form`` rules would change. */
 .map-screen .config-form {
   display: flex;
   flex-flow: column nowrap;
   align-items: stretch;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  gap: 0.6rem;
+  gap: 0.45rem;
 }
 
 .map-screen .config-form label {
   color: var(--geotrak-text);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.8438rem;
+  font-weight: 500;
 }
 
 .map-screen .config-form input {
   width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--geotrak-brand-border);
-  border-radius: 0.55rem;
-  padding: 0.7rem 0.8rem;
-  background: var(--geotrak-on-brand);
+  height: 2.875rem;
+  margin: 0 0 0.6rem;
+  padding: 0 1rem;
+  border: 1px solid var(--geotrak-line-strong);
+  border-radius: 0.85rem;
+  background: #fff;
   color: var(--geotrak-text);
-  font-size: 0.92rem;
+  font-size: 0.9375rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .map-screen .config-form input::placeholder {
   color: var(--geotrak-text-muted);
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 .map-screen .config-form input:focus {
   outline: none;
   border-color: var(--geotrak-brand);
-  box-shadow: 0 0 0 2px rgba(15, 45, 83, 0.15);
+  box-shadow: 0 0 0 4px rgba(15, 45, 83, 0.1);
 }
 
 .map-screen .config-form input:disabled {
-  opacity: 0.55;
+  background: var(--geotrak-subtle);
+  color: var(--geotrak-text-muted);
   cursor: not-allowed;
-  background: var(--geotrak-brand-subtle);
 }
 
 .map-screen .config-form .field-hint {
   margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.45;
   color: var(--geotrak-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.map-screen .field-optional {
+  color: var(--geotrak-text-muted);
+  font-weight: 400;
 }
 
 .map-screen .actions {
   display: flex;
   gap: 0.6rem;
-  margin-top: 0.3rem;
+  margin-top: 0.85rem;
 }
 
 .map-screen .gt-btn {
-  border-radius: 0.55rem;
-  border: 1px solid var(--geotrak-brand-border);
-  padding: 0.6rem 0.9rem;
-  font-size: 0.86rem;
-  font-weight: 600;
+  flex: 1;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.9063rem;
+  font-weight: 500;
   cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.2s;
+}
+
+.map-screen .gt-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .map-screen .gt-btn-primary {
   background: var(--geotrak-brand);
-  border-color: var(--geotrak-brand);
   color: var(--geotrak-on-brand);
 }
 
-.map-screen .gt-btn-primary:hover {
+.map-screen .gt-btn-primary:not(:disabled):hover {
   background: var(--geotrak-brand-hover);
-  border-color: var(--geotrak-brand-hover);
 }
 
 .map-screen .gt-btn-secondary {
-  background: var(--geotrak-on-brand);
-  border-color: var(--geotrak-brand);
+  background: var(--geotrak-soft);
   color: var(--geotrak-brand);
 }
 
-.map-screen .gt-btn-secondary:hover {
-  background: var(--geotrak-brand-subtle);
+.map-screen .gt-btn-secondary:not(:disabled):hover {
+  background: #dce7f3;
 }
 
 .map-screen .status {
-  border-radius: 0.55rem;
-  padding: 0.7rem 0.8rem;
-  font-size: 0.82rem;
-  border: 1px solid var(--geotrak-brand-border);
+  padding: 0.8rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--geotrak-subtle);
   color: var(--geotrak-text-muted);
-  background: var(--geotrak-brand-subtle);
+  font-size: 0.8125rem;
+  line-height: 1.45;
 }
 
 .map-screen .status-success {
   background: var(--geotrak-success-bg);
-  border-color: var(--geotrak-success-border);
   color: var(--geotrak-success);
 }
 
 .map-screen .status-warning {
   background: var(--geotrak-warning-bg);
-  border-color: var(--geotrak-warning-border);
   color: var(--geotrak-warning);
 }
 
 .map-screen .status-error {
   background: var(--geotrak-error-bg);
-  border-color: var(--geotrak-error-border);
   color: var(--geotrak-error);
 }
 
-/* Feature popup, above the map's buttons and panel. The tip points at the clicked spot;
-   ``is-below`` flips it near the top edge. */
+/* --- Error message --- */
+
+/* Below the brand and basemap buttons, clear of the zoom buttons on the left. */
+.map-screen .map-notice {
+  position: absolute;
+  top: 4.5rem;
+  left: 50%;
+  z-index: 520;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  max-width: min(28rem, calc(100% - 7rem));
+  padding: 0.6rem 0.6rem 0.6rem 1.1rem;
+  transform: translateX(-50%);
+  border-radius: 1.1rem;
+  background: var(--geotrak-error-bg);
+  box-shadow: var(--geotrak-shadow);
+  color: var(--geotrak-error);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  animation: geolayers-rise 0.4s var(--geotrak-ease);
+}
+
+.map-screen .map-notice-close {
+  color: inherit;
+}
+
+.map-screen .map-notice-close:hover {
+  background: rgba(185, 28, 28, 0.1);
+}
+
+/* --- Feature popup --- */
+
+/* Above the map's buttons and panel. The tip points at the clicked spot; ``is-below`` flips
+   it near the top edge. */
 .map-screen .feature-popup-wrap {
   position: absolute;
   top: 0;
   left: 0;
   z-index: 510;
   width: max-content;
-  min-width: 11rem;
-  max-width: min(16.5rem, calc(100% - 1rem));
-  border-radius: 10px;
-  background: var(--geotrak-on-brand);
+  min-width: 14rem;
+  max-width: min(19rem, calc(100% - 1rem));
+  border-radius: 1rem;
+  background: #fff;
   color: var(--geotrak-text);
-  box-shadow: 0 8px 22px var(--geotrak-shadow), 0 1px 0 var(--geotrak-brand-border-soft);
+  box-shadow: var(--geotrak-shadow);
 }
 
 .map-screen .feature-popup-wrap::after {
@@ -462,7 +542,7 @@
   top: 100%;
   left: var(--tip-x, 50%);
   border: 8px solid transparent;
-  border-top-color: var(--geotrak-on-brand);
+  border-top-color: #fff;
   border-bottom-width: 0;
   transform: translateX(-50%);
 }
@@ -471,109 +551,86 @@
   top: auto;
   bottom: 100%;
   border: 8px solid transparent;
-  border-bottom-color: var(--geotrak-on-brand);
+  border-bottom-color: #fff;
   border-top-width: 0;
 }
 
 .map-screen .feature-popup-close {
   position: absolute;
-  top: 0.2rem;
-  right: 0.25rem;
-  width: 1.35rem;
-  height: 1.35rem;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--geotrak-text-muted);
-  font-size: 0.95rem;
-  line-height: 1.3rem;
-  cursor: pointer;
-}
-
-.map-screen .feature-popup-close:hover {
-  background: var(--geotrak-brand-subtle);
-  color: var(--geotrak-text);
+  top: 0.6rem;
+  right: 0.6rem;
 }
 
 .map-screen .feature-popup {
-  padding: 0.6rem 0.75rem 0.55rem;
+  padding: 0.95rem 1.05rem 0.85rem;
+  animation: geolayers-rise 0.3s var(--geotrak-ease);
 }
 
 .map-screen .feature-popup-layer {
-  margin: 0 1.2rem 0.2rem 0;
-  font-size: 0.72rem;
-  font-weight: 500;
+  margin: 0 1.75rem 0 0;
   color: var(--geotrak-text-muted);
-  line-height: 1.3;
+  font-size: 0.75rem;
+  line-height: 1.4;
 }
 
 .map-screen .feature-popup-title {
-  margin: 0 1.2rem 0.45rem 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.25;
+  margin: 0.1rem 1.75rem 0 0;
   color: var(--geotrak-text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .map-screen .feature-popup-attrs {
-  margin: 0;
-  max-height: 8.5rem;
-  overflow: auto;
   display: grid;
-  gap: 0.28rem;
-}
-
-.map-screen .feature-popup-attrs::-webkit-scrollbar {
-  width: 5px;
-}
-
-.map-screen .feature-popup-attrs::-webkit-scrollbar-thumb {
-  background: var(--geotrak-brand-border);
-  border-radius: 99px;
+  max-height: 11rem;
+  margin: 0.6rem 0 0;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
 .map-screen .feature-popup-row {
   display: grid;
-  grid-template-columns: minmax(4rem, 40%) 1fr;
-  gap: 0.45rem;
-  align-items: start;
+  grid-template-columns: minmax(4.5rem, 40%) 1fr;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--geotrak-line);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .map-screen .feature-popup-key {
-  font-size: 0.72rem;
-  font-weight: 500;
   color: var(--geotrak-text-muted);
-  line-height: 1.35;
-  word-break: break-word;
 }
 
 .map-screen .feature-popup-val {
-  font-size: 0.72rem;
-  font-weight: 500;
   color: var(--geotrak-text);
-  line-height: 1.35;
-  word-break: break-word;
+  font-weight: 500;
 }
 
 .map-screen .feature-popup-empty {
-  margin: 0;
-  font-size: 0.72rem;
+  margin: 0.4rem 0 0;
   color: var(--geotrak-text-muted);
+  font-size: 0.8125rem;
 }
 
-/* Layer panel: clear of the zoom, brand, basemap and settings buttons in every corner. */
+/* --- Layer panel --- */
+
+/* Clear of the zoom, brand, basemap and settings buttons in every corner. */
 .map-screen .layer-panel {
   position: absolute;
   z-index: 480;
   display: flex;
-  width: min(17.5rem, calc(100% - 2rem));
-  max-height: calc(100% - 8rem);
+  width: min(19rem, calc(100% - 2rem));
+  /* Clears the top controls and the settings button, whichever corner it sits in. */
+  max-height: calc(100% - 11rem);
 }
 
 .map-screen .layer-panel.at-bottom-left {
   bottom: 1rem;
   left: 1rem;
+  max-height: calc(100% - 8rem);
 }
 
 .map-screen .layer-panel.at-bottom-right {
@@ -582,26 +639,22 @@
 }
 
 .map-screen .layer-panel.at-top-left {
-  top: 4.25rem;
+  top: 4.5rem;
   left: 3.75rem;
 }
 
 .map-screen .layer-panel.at-top-right {
-  top: 4.25rem;
+  top: 4.5rem;
   right: 1rem;
 }
 
 .map-screen .layer-panel-card {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   width: 100%;
+  min-height: 0;
+  border-radius: 1.25rem;
   overflow: hidden;
-  border: 1px solid var(--geotrak-brand-border-soft);
-  border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 8px 24px var(--geotrak-shadow);
-  backdrop-filter: blur(8px);
 }
 
 .map-screen .layer-panel-head {
@@ -609,239 +662,305 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.55rem 0.7rem;
-  border-bottom: 1px solid var(--geotrak-brand-border-soft);
+  padding: 0.8rem 0.75rem 0.8rem 1.1rem;
 }
 
 .map-screen .layer-panel-title {
   margin: 0;
   overflow: hidden;
+  color: var(--geotrak-text);
+  font-size: 0.9688rem;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--geotrak-text);
 }
 
-.map-screen .layer-panel-toggle {
-  border: 0;
-  padding: 0.15rem 0.35rem;
-  border-radius: 0.4rem;
-  background: transparent;
-  color: var(--geotrak-text-muted);
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
+.map-screen .layer-panel-toggle::before {
+  width: 1.15rem;
+  height: 1.15rem;
+  -webkit-mask-image: var(--icon-chevron);
+  mask-image: var(--icon-chevron);
+  transition: rotate 0.3s var(--geotrak-ease);
 }
 
-.map-screen .layer-panel-toggle:hover {
-  color: var(--geotrak-text);
-  background: rgba(15, 45, 83, 0.06);
+.map-screen .layer-panel.is-collapsed .layer-panel-toggle::before {
+  rotate: 180deg;
 }
 
 .map-screen .layer-panel-body {
   flex: 1;
   min-height: 0;
+  padding: 0 0.6rem 0.75rem;
   overflow: auto;
-  padding: 0.45rem 0.65rem 0.65rem;
+  scrollbar-width: thin;
 }
 
 .map-screen .layer-panel.is-collapsed .layer-panel-body {
   display: none;
 }
 
-.map-screen .layer-panel.is-collapsed .layer-panel-head {
-  border-bottom: 0;
-}
-
-/* A layer's legend: one group per styled field */
-.map-screen .legend-group + .legend-group {
-  margin-top: 0.55rem;
-}
-
-.map-screen .legend-caption {
-  margin: 0 0 0.4rem;
-  font-size: 0.7rem;
-  color: var(--geotrak-text-muted);
-}
-
-.map-screen .legend-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.32rem;
-}
-
-.map-screen .legend-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.map-screen .legend-swatch {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 0.2rem;
-  border: 1px solid rgba(15, 45, 83, 0.18);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-  flex-shrink: 0;
-}
-
-.map-screen .legend-swatch-line {
-  width: 1.15rem;
-  height: 0.28rem;
-  border-radius: 999px;
-  border: 0;
-  box-shadow: none;
-  background: var(--swatch, currentColor);
-}
-
-.map-screen .legend-swatch-circle {
-  border-radius: 999px;
-}
-
-.map-screen .legend-swatch-icon {
-  display: block;
-  width: 1rem;
-  height: 1rem;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  object-fit: contain;
-  background: transparent;
-}
-
-.map-screen .legend-item-label {
-  min-width: 0;
-  font-size: 0.78rem;
-  color: var(--geotrak-text);
-  line-height: 1.3;
-  word-break: break-word;
-}
-
-/* Layer panel: one row per layer, topmost first */
+/* One card per layer, topmost first */
 .map-screen .layer-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .map-screen .layer-row {
-  padding: 0.5rem 0;
-}
-
-.map-screen .layer-row + .layer-row {
-  border-top: 1px solid var(--geotrak-brand-border-soft);
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.9rem;
+  background: var(--geotrak-subtle);
+  transition: background 0.2s;
 }
 
 .map-screen .layer-row-head {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
   cursor: pointer;
 }
 
 .map-screen .layer-row-head input {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 1.3rem;
   margin: 0;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: #c3cfdd;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+
+.map-screen .layer-row-head input::after {
+  content: '';
+  position: absolute;
+  top: 0.175rem;
+  left: 0.175rem;
   width: 0.95rem;
   height: 0.95rem;
-  accent-color: var(--geotrak-brand);
-  cursor: pointer;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 45, 83, 0.3);
+  transition: translate 0.3s var(--geotrak-ease);
+}
+
+.map-screen .layer-row-head input:checked {
+  background: var(--geotrak-brand);
+}
+
+.map-screen .layer-row-head input:checked::after {
+  translate: 0.95rem 0;
 }
 
 .map-screen .layer-row-name {
   min-width: 0;
   overflow: hidden;
+  color: var(--geotrak-text);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--geotrak-text);
 }
 
 .map-screen .layer-row.is-off .layer-row-name {
   color: var(--geotrak-text-muted);
 }
 
+.map-screen .layer-row.is-off :is(.layer-row-chips, .layer-row-opacity) {
+  opacity: 0.5;
+}
+
 .map-screen .layer-row-chips {
   display: flex;
   gap: 0.35rem;
-  margin: 0.4rem 0 0 1.45rem;
+  margin-top: 0.55rem;
 }
 
 .map-screen .layer-chip {
-  height: 1.4rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--geotrak-brand-border);
+  height: 1.55rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 1px solid var(--geotrak-line-strong);
   border-radius: 999px;
   background: transparent;
   color: var(--geotrak-text-muted);
-  font: inherit;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.map-screen .layer-chip:not(.is-on):hover {
+  border-color: var(--geotrak-brand);
+  color: var(--geotrak-brand);
 }
 
 .map-screen .layer-chip.is-on {
-  border-color: var(--geotrak-brand);
-  background: var(--geotrak-brand);
-  color: var(--geotrak-on-brand);
-}
-
-.map-screen .layer-row.is-off .layer-chip {
-  opacity: 0.55;
+  border-color: transparent;
+  background: #dbe7f5;
+  color: var(--geotrak-brand);
 }
 
 .map-screen .layer-row-opacity {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.35rem 0 0 1.45rem;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
 }
 
 .map-screen .layer-row-opacity input {
   flex: 1;
-  accent-color: var(--geotrak-brand);
+  min-width: 0;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: linear-gradient(to right, var(--geotrak-brand) var(--pct, 100%), #d5dfea var(--pct, 100%)) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.map-screen .layer-row-opacity input::-webkit-slider-thumb {
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 3px solid var(--geotrak-brand);
+  border-radius: 50%;
+  appearance: none;
+  background: #fff;
+}
+
+.map-screen .layer-row-opacity input::-moz-range-thumb {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 3px solid var(--geotrak-brand);
+  border-radius: 50%;
+  background: #fff;
 }
 
 .map-screen .layer-row-pct {
-  min-width: 2.4rem;
-  text-align: right;
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
+  min-width: 2.25rem;
   color: var(--geotrak-text-muted);
-}
-
-.map-screen .layer-panel-legend {
-  margin: 0.45rem 0 0 1.45rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .map-screen .layer-panel-note {
-  margin: 0.4rem 0 0;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--geotrak-brand-border-soft);
-  font-size: 0.68rem;
+  margin: 0.75rem 0.5rem 0;
   color: var(--geotrak-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
 }
 
-.map-screen .field-optional {
-  font-weight: 400;
+/* --- A layer's legend: one group per styled field --- */
+
+.map-screen .layer-panel-legend {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--geotrak-line);
+}
+
+.map-screen .legend-caption {
+  margin: 0 0 0.35rem;
   color: var(--geotrak-text-muted);
+  font-size: 0.75rem;
+}
+
+.map-screen .legend-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-screen .legend-item {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+}
+
+.map-screen .legend-swatch {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(15, 45, 83, 0.12);
+}
+
+.map-screen .legend-swatch-line {
+  width: 1.1rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.map-screen .legend-swatch-circle {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin: 0.1rem;
+  border-radius: 50%;
+}
+
+.map-screen .legend-swatch-icon {
+  display: block;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: contain;
+}
+
+.map-screen .legend-item-label {
+  min-width: 0;
+  color: var(--geotrak-text);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* --- The map library's own buttons, on ready-made maps --- */
+
+.map-screen .map-view .maplibregl-ctrl-group:not(:empty) {
+  border-radius: 0.9rem;
+  box-shadow: var(--geotrak-shadow);
+  overflow: hidden;
 }
 
 @media (max-width: 980px) {
-  .map-screen .actions {
-    flex-direction: column;
-  }
-
   .map-screen .map-brand-title {
     display: none;
+  }
+
+  .map-screen .map-brand {
+    padding: 0 0.9rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .map-screen .basemap-chip {
+    padding: 0 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-screen *,
+  .map-screen *::before,
+  .map-screen *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

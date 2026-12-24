@@ -31,7 +31,7 @@ export class SettingsDialog {
     this.url = h('input', { type: 'text', placeholder: 'https://…/s/…', value: url, spellcheck: 'false' })
     this.url.disabled = fixedUrl
     this.key = h('input', { type: 'password', placeholder: 'glk_…', value: editKey, autocomplete: 'off', spellcheck: 'false' })
-    this.closeButton = h('button', { type: 'button', class: 'modal-close-trigger', 'aria-label': 'Close', onclick: onClose }, '✕')
+    this.closeButton = h('button', { type: 'button', class: 'modal-close-trigger', 'aria-label': 'Close', onclick: onClose })
     this.keyNote = h('p', { class: 'field-hint' })
     this.statusBox = h('div')
     this.token = parseShareUrl(url)?.token

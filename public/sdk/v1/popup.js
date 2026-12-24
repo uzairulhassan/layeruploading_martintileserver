@@ -156,7 +156,7 @@ export class FeaturePopup {
       'div',
       { class: 'feature-popup-wrap' },
       content,
-      h('button', { type: 'button', class: 'feature-popup-close', 'aria-label': 'Close', onclick: () => this.close() }, '×'),
+      h('button', { type: 'button', class: 'feature-popup-close', 'aria-label': 'Close', onclick: () => this.close() }),
     )
     this.root.append(this.node)
     this.place()
