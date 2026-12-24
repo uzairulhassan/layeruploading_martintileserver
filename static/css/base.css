@@ -1,0 +1,237 @@
+/* Element defaults, page backdrop, small helpers and shared motion. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--canvas);
+}
+
+body {
+  position: relative;
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--ink);
+  font: 400 0.875rem/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Contour lines behind every page, in the theme's colour */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -6%;
+  z-index: -1;
+  background: var(--accent);
+  opacity: 0.13;
+  -webkit-mask: url("../images/contours.svg") center / cover no-repeat;
+  mask: url("../images/contours.svg") center / cover no-repeat;
+  pointer-events: none;
+  animation: drift 60s ease-in-out infinite alternate;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+code {
+  font: 0.92em var(--font-mono);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hidden,
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Motion */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translate3d(-2%, 2%, 0) scale(1.05);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Page to page: the header stays put, the content crossfades and the active pill travels. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+
+.app-bar {
+  view-transition-name: app-bar;
+}
+
+.dock {
+  view-transition-name: dock;
+}
+
+.dock-link.is-active::before {
+  view-transition-name: dock-pill;
+}
+
+::view-transition-group(dock) {
+  z-index: 1;
+}
+
+::view-transition-group(dock-pill) {
+  z-index: 1;
+  animation-duration: 0.45s;
+  animation-timing-function: var(--spring);
+}
+
+/* Theme change: the new look opens out from the button that was pressed (js/theme.js). */
+html.is-theming::view-transition-old(root) {
+  animation: none;
+}
+
+html.is-theming::view-transition-new(root) {
+  animation: theme-reveal 0.55s var(--ease);
+}
+
+html.is-theming :is(.app-bar, .dock, .dock-link.is-active::before) {
+  view-transition-name: none;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 0));
+  }
+
+  to {
+    clip-path: circle(150vmax at var(--reveal-x, 50%) var(--reveal-y, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

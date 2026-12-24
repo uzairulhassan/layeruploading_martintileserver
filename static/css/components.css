@@ -1,0 +1,874 @@
+/* Building blocks used across pages: buttons, fields, menus, badges, cards, toasts. */
+
+/* --- Buttons --- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.625rem;
+  padding: 0 1.15rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s var(--ease);
+}
+
+.btn .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: var(--accent-hover);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.btn-danger {
+  background: var(--bad);
+  color: var(--on-bad);
+}
+
+.btn-danger:not(:disabled):hover {
+  background: var(--bad-hover);
+}
+
+.btn-danger-soft {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.btn-danger-soft:not(:disabled):hover {
+  background: color-mix(in srgb, var(--bad) 17%, var(--surface));
+}
+
+.btn-sm {
+  min-height: 2.125rem;
+  padding: 0 0.85rem;
+  font-size: 0.8125rem;
+}
+
+.btn-sm .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  transition: background 0.2s, color 0.2s;
+}
+
+.icon-btn .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.icon-btn:not(:disabled):hover,
+.icon-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-btn.is-danger:hover {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.link {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* --- Fields --- */
+
+.field {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  align-content: start;
+}
+
+.field > label,
+.field-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.field-optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.textarea {
+  min-height: 4.75rem;
+  resize: vertical;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--muted);
+}
+
+:is(.input, .select, .textarea):not(:disabled, [readonly]):hover {
+  border-color: var(--line-strong);
+}
+
+:is(.input, .select, .textarea):not([readonly]):focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--ring);
+}
+
+:is(.input, .select, .textarea):disabled,
+.input[readonly] {
+  background: var(--subtle);
+  color: var(--ink-2);
+}
+
+.select {
+  padding-right: 2.5rem;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position: right 1.25rem center, right 0.95rem center;
+  background-size: 0.32rem 0.32rem;
+  background-repeat: no-repeat;
+}
+
+.select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.field-hint:empty {
+  display: none;
+}
+
+.field-hint.is-ok {
+  color: var(--ok);
+}
+
+.field-hint.is-error {
+  color: var(--bad);
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field .input {
+  padding-right: 3rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0.19rem;
+  right: 0.25rem;
+}
+
+.password-toggle:not([aria-pressed="true"]) .icon:last-child,
+.password-toggle[aria-pressed="true"] .icon:first-child {
+  display: none;
+}
+
+.password-strength {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.password-strength-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.password-strength-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--strength, var(--bad));
+  transition: width 0.4s var(--ease), background 0.3s;
+}
+
+.password-strength:is([data-level="fair"], [data-level="good"]) {
+  --strength: var(--warn);
+}
+
+.password-strength[data-level="strong"] {
+  --strength: var(--ok);
+}
+
+.password-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.password-rules li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: color 0.2s;
+}
+
+.password-rules li::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.password-rules .is-met {
+  color: var(--ok);
+}
+
+.password-rules .is-met::before {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-soft);
+}
+
+.password-rules .is-unmet {
+  color: var(--ink-2);
+}
+
+/* On/off switch: a checkbox */
+.switch {
+  flex: none;
+  position: relative;
+  width: 2.25rem;
+  height: 1.3rem;
+  margin: 0;
+  border-radius: var(--r-pill);
+  appearance: none;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+  transition: transform 0.3s var(--spring);
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(0.95rem);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A switch with a title and a line of explanation */
+.option-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  cursor: pointer;
+}
+
+.option-row .switch {
+  margin-top: 0.05rem;
+}
+
+.option-title {
+  display: block;
+  font-weight: 500;
+}
+
+.option-desc {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* --- Segmented control: tabs and filters --- */
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+}
+
+.segment {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.125rem;
+  padding: 0 1rem;
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.25s, color 0.2s, box-shadow 0.25s;
+}
+
+.segment .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.segment:hover {
+  color: var(--ink);
+}
+
+.segment.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 0.08), 0 4px 12px rgb(var(--shade) / 0.08);
+}
+
+html[data-mode="dark"] .segment.is-active {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+
+.search {
+  position: relative;
+  display: block;
+}
+
+.search .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.9rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--muted);
+  translate: 0 -50%;
+}
+
+.search .input {
+  padding-left: 2.5rem;
+  border-radius: var(--r-pill);
+}
+
+/* --- Cards --- */
+
+.card {
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+html[data-mode="dark"] .card {
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.card-head h2 {
+  font-size: 1.05rem;
+}
+
+.card-head p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* Rounded tile that holds an icon */
+.icon-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-tile.is-danger {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* Dark brand card with contour lines */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: var(--hero);
+  color: #fff;
+  box-shadow: var(--shadow-2);
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--hero-line);
+  opacity: 0.42;
+  -webkit-mask: url("../images/contours.svg") 70% 40% / 1500px no-repeat;
+  mask: url("../images/contours.svg") 70% 40% / 1500px no-repeat;
+}
+
+.hero .btn {
+  background: rgb(255 255 255 / 0.13);
+  color: #fff;
+}
+
+.hero .btn:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.hero .btn-primary,
+.hero .btn-primary:not(:disabled):hover {
+  background: #fff;
+  color: var(--hero);
+}
+
+.hero .btn-primary:not(:disabled):hover {
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.24);
+}
+
+.hero :focus-visible {
+  outline-color: #fff;
+}
+
+/* --- Badges --- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.badge.has-dot::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge[data-perm="owner"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge[data-perm="edit"],
+.badge.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.badge.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.badge.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.count {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* --- People --- */
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* --- Popovers and menus --- */
+
+.menu-anchor {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 60;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  transform-origin: top right;
+}
+
+.popover,
+.modal-backdrop {
+  transition: opacity 0.18s, transform 0.25s var(--ease), display 0.18s allow-discrete;
+}
+
+.popover.hidden {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+}
+
+@starting-style {
+  .popover:not(.hidden) {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  font-size: 0.8438rem;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.menu-item .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.menu-item.is-danger {
+  color: var(--bad);
+}
+
+.menu-item.is-danger:hover {
+  background: var(--bad-soft);
+}
+
+/* --- Layer thumbnail: the layer's shape in its own colours (UI.layerGlyph) --- */
+
+.layer-glyph {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+
+.layer-glyph .area {
+  stroke: var(--surface);
+  stroke-width: 1.2;
+}
+
+.layer-glyph .line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.layer-glyph .dot {
+  stroke: var(--surface);
+  stroke-width: 1.6;
+}
+
+/* --- Map thumbnail: the map's layers as a stack (UI.mapStack) --- */
+
+.map-stack {
+  width: 100%;
+  overflow: visible;
+}
+
+.map-stack .plane {
+  transform: translateY(calc(var(--i) * var(--gap, -13px)));
+  transition: transform 0.6s var(--spring);
+}
+
+:is(a, .map-card):is(:hover, :focus-visible) .map-stack {
+  --gap: -19px;
+}
+
+.map-stack .sheet {
+  fill: color-mix(in srgb, var(--surface) 62%, transparent);
+  stroke: var(--line-strong);
+  stroke-width: 0.8;
+}
+
+.map-stack .base {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 0.8;
+}
+
+.map-stack .street {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+}
+
+.map-stack .area {
+  opacity: 0.85;
+}
+
+.map-stack .line {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
+/* Layers keep their own colours, so in dark themes they stay on light map paper */
+html[data-mode="dark"] :is(.layer-glyph, .map-art, .recent-stack) {
+  --surface: #fff;
+  --sunken: #cfdbe9;
+  --line: rgb(15 45 83 / 0.12);
+  --line-strong: rgb(15 45 83 / 0.28);
+  --accent: #0f2d53;
+}
+
+/* --- Empty and loading states --- */
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 3rem 1.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty .icon-tile {
+  margin-bottom: 0.6rem;
+}
+
+.empty strong {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.empty .btn {
+  margin-top: 0.9rem;
+}
+
+.empty.is-compact {
+  padding: 1.75rem 1rem;
+}
+
+.skeleton {
+  border-radius: var(--r-md);
+  background: linear-gradient(90deg, var(--sunken) 25%, var(--subtle) 45%, var(--sunken) 65%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* --- Toasts --- */
+
+.toast-host {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 300;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: end;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(25rem, calc(100vw - 2rem));
+  padding: 0.6rem 0.6rem 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition: opacity 0.2s, transform 0.45s var(--spring);
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.toast-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.toast-icon .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.toast--success .toast-icon {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.toast--error .toast-icon {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.toast-message {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.toast .icon-btn {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.toast .icon-btn .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+@media (max-width: 760px) {
+  .toast-host {
+    right: 1rem;
+    bottom: calc(5.75rem + env(safe-area-inset-bottom));
+    left: 1rem;
+    justify-items: stretch;
+  }
+
+  .toast {
+    max-width: none;
+  }
+}

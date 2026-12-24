@@ -1,0 +1,108 @@
+{# Style editor: controls on the left, live map on the right. Driven by static/js/layers.js. #}
+<div id="style-modal" class="modal-backdrop hidden" data-modal-static data-mapbox-token="{{ MAPBOX_ACCESS_TOKEN }}">
+  <form id="style-form" class="modal modal-studio" role="dialog" aria-modal="true" aria-labelledby="style-modal-title">
+    <input type="hidden" id="style-id">
+    {% include "includes/modal_head.html" with id="style-modal-title" icon="brush" title="Style" sub="Changes show on the map as you make them." %}
+
+    <div class="studio">
+      <div class="studio-controls">
+        <section class="studio-panel">
+          <h3>Colors</h3>
+          <div class="field-grid">
+            <div class="field" id="style-fill-color-wrap">
+              <label for="style-fill-color">Color</label>
+              <div class="color-field">
+                <input type="color" id="style-fill-color-picker" value="#0F2D53" aria-label="Layer color">
+                <input class="input" type="text" id="style-fill-color" placeholder="#0F2D53" spellcheck="false">
+              </div>
+            </div>
+            <div class="field" id="style-stroke-color-wrap">
+              <label for="style-stroke-color">Outline</label>
+              <div class="color-field">
+                <input type="color" id="style-stroke-color-picker" value="#0a2140" aria-label="Outline color">
+                <input class="input" type="text" id="style-stroke-color" placeholder="#0a2140" spellcheck="false">
+              </div>
+            </div>
+            <div class="field" id="style-stroke-width-wrap">
+              <label for="style-stroke-width" id="style-stroke-width-label">Width</label>
+              <input class="input" type="number" id="style-stroke-width" min="0" step="0.5" value="1">
+            </div>
+            <div class="field">
+              <label for="style-opacity">Opacity</label>
+              <input class="input" type="number" id="style-opacity" min="0" max="1" step="0.05" placeholder="Auto">
+            </div>
+          </div>
+        </section>
+
+        <section class="studio-panel">
+          <h3>Color by</h3>
+          <p>Use a field to give each value its own color.</p>
+          <div class="field">
+            <label for="style-color-by-field">Field</label>
+            <select class="select" id="style-color-by-field"><option value="">None</option></select>
+          </div>
+          <div id="style-color-by-rows" class="category-rows hidden" aria-live="polite"></div>
+        </section>
+
+        <section id="style-marker-panel" class="studio-panel hidden">
+          <h3>Markers</h3>
+          <p>Choose how points show up on the map.</p>
+          <div class="field-grid">
+            <div class="field">
+              <label for="style-marker-type">Type</label>
+              <select class="select" id="style-marker-type">
+                <option value="circle">Circle</option>
+                <option value="icon">Icon</option>
+              </select>
+            </div>
+            <div class="field" id="style-marker-size-wrap">
+              <label for="style-marker-size">Size</label>
+              <input class="input" type="number" id="style-marker-size" min="0.25" max="4" step="0.05" value="1" title="1 is the default size">
+            </div>
+            <div class="field" id="style-default-icon-wrap">
+              <label for="style-default-icon">Icon</label>
+              <select class="select" id="style-default-icon"></select>
+            </div>
+            <div class="field is-wide" id="style-icon-by-wrap">
+              <label for="style-icon-by-field">Icon by</label>
+              <select class="select" id="style-icon-by-field"><option value="">Same for all</option></select>
+            </div>
+          </div>
+          <div id="style-icon-by-rows" class="category-rows hidden" aria-live="polite"></div>
+        </section>
+
+        <section class="studio-panel">
+          <h3>Labels</h3>
+          <div class="field-grid">
+            <div class="field is-wide">
+              <label for="label-field">Text</label>
+              <select class="select" id="label-field"><option value="">None</option></select>
+            </div>
+            <div class="field" id="label-color-wrap">
+              <label for="label-color">Text color</label>
+              <div class="color-field">
+                <input type="color" id="label-color-picker" value="#0F2D53" aria-label="Label text color">
+                <input class="input" type="text" id="label-color" placeholder="#0F2D53" spellcheck="false">
+              </div>
+            </div>
+            <div class="field" id="label-size-wrap">
+              <label for="label-size">Size</label>
+              <input class="input" type="number" id="label-size" min="8" max="36" value="12">
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="studio-preview" aria-label="Preview" aria-live="polite">
+        <div id="style-preview-map" class="studio-map" role="application" aria-label="Live style preview"></div>
+        <span id="style-preview-kind" class="studio-kind">Line</span>
+        <p id="style-preview-status" class="studio-status">Loading map…</p>
+      </aside>
+    </div>
+
+    <footer class="modal-foot">
+      <button type="button" class="btn" id="style-cancel-btn">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save style</button>
+    </footer>
+  </form>
+</div>

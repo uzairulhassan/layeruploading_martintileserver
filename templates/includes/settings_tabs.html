@@ -1,0 +1,4 @@
+<nav class="segmented settings-tabs" aria-label="Your account">
+  <a class="segment{% if current == 'account' %} is-active{% endif %}" href="{% url 'core:account' %}"{% if current == 'account' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
+  <a class="segment{% if current == 'security' %} is-active{% endif %}" href="{% url 'core:security' %}"{% if current == 'security' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Security</a>
+</nav>

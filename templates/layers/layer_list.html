@@ -1,319 +1,127 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Layers{% endblock %}
+{% block title %}Layers · GeoTrak Layers{% endblock %}
 {% block extra_head %}
-<link href="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css" rel="stylesheet">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css">
+<link rel="stylesheet" href="{% static 'css/pages.css' %}">
+<link rel="stylesheet" href="{% static 'css/dialogs.css' %}">
+<link rel="stylesheet" href="{% static 'css/map.css' %}">
 {% endblock %}
 {% block content %}
-<div class="workspace">
-  <header class="page-head">
-    <div class="page-head-copy">
-      <span class="page-head-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4.5 3.5 9 12 13.5 20.5 9 12 4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3.5 13 12 17.5 20.5 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 16.5 12 21l8.5-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/></svg></span>
-      <div>
-      <h1>Layers</h1>
-      <p class="page-head-sub">Upload shapefiles, KML and KMZ files, then style and share them.</p>
-      </div>
-    </div>
-    <div class="page-head-actions">
-      <button type="button" class="btn btn-primary" id="open-upload-modal">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 16V7M12 7l-3.5 3.5M12 7l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M5 16.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-        Upload layer
-      </button>
-    </div>
-  </header>
-
-  <div class="workspace-panel">
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Features</th>
-            <th>Owner</th>
-            <th>Access</th>
-            <th class="table-actions">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="layers-tbody">
-          <tr class="skeleton-row"><td colspan="6"><div class="skeleton-lines" aria-label="Loading layers"><span></span><span></span><span></span></div></td></tr>
-        </tbody>
-      </table>
-    </div>
+<header class="page-head">
+  <div>
+    <h1>Layers</h1>
+    <p>Upload shapefiles, KML and KMZ files, then style and share them.</p>
   </div>
+  <button type="button" class="btn btn-primary" id="open-upload-modal"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload layer</button>
+</header>
+
+<div class="toolbar">
+  <div class="segmented" role="group" aria-label="Filter layers">
+    <button type="button" class="segment is-active" aria-pressed="true" data-layer-filter="all">All</button>
+    <button type="button" class="segment" aria-pressed="false" data-layer-filter="owned">Mine</button>
+    <button type="button" class="segment" aria-pressed="false" data-layer-filter="shared">Shared with me</button>
+  </div>
+  <label class="search">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+    <input class="input" type="search" id="layers-search" placeholder="Search layers" aria-label="Search layers" autocomplete="off">
+  </label>
 </div>
 
+<div class="card table-card">
+  <table class="table">
+    <thead>
+      <tr><th>Name</th><th>Type</th><th class="is-number">Features</th><th>Owner</th><th>Access</th><th><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody id="layers-tbody">
+      <tr><td colspan="6"><div class="skeleton row-skeleton" aria-label="Loading layers"></div></td></tr>
+      <tr><td colspan="6"><div class="skeleton row-skeleton"></div></td></tr>
+      <tr><td colspan="6"><div class="skeleton row-skeleton"></div></td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block dialogs %}
 <div id="upload-modal" class="modal-backdrop hidden">
-  <div class="modal" role="dialog" aria-labelledby="upload-modal-title">
-    <div class="modal-header">
-      <div class="modal-title-row">
-        <span class="modal-header-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M12 16V7M12 7l-3.5 3.5M12 7l3.5 3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M5 16.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-          </svg>
-        </span>
-        <div class="modal-title-copy">
-          <h2 id="upload-modal-title">Upload layer</h2>
-          <p class="modal-sub">Give it a name and choose a file.</p>
-        </div>
+  <form id="upload-form" class="modal" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    {% include "includes/modal_head.html" with id="upload-modal-title" icon="upload" title="Upload layer" sub="Each file becomes a layer you can style and share." close="upload-modal" %}
+    <div class="modal-body">
+      <label class="dropzone" id="upload-drop">
+        <input type="file" id="upload-file" class="visually-hidden" accept=".zip,.kml,.kmz,application/zip,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" required>
+        <svg class="dropzone-art" viewBox="0 0 96 74" aria-hidden="true">
+          <path class="sheet-3" d="M48 32 88 52 48 72 8 52Z"/><path class="sheet-2" d="M48 20 88 40 48 60 8 40Z"/><path class="sheet-1" d="M48 4 88 24 48 44 8 24Z"/><path class="arrow" d="M48 32V17M41 23.5 48 16.5 55 23.5"/>
+        </svg>
+        <span class="dropzone-title" id="upload-file-name">Drop your file here</span>
+        <span class="dropzone-hint" id="upload-file-hint">or <span class="link">choose it from your computer</span></span>
+      </label>
+      <dl class="file-types" aria-label="Allowed file types">
+        <div><dt>ZIP</dt><dd>Shapefile (.shp, .shx, .dbf)</dd></div>
+        <div><dt>KML</dt><dd>Google Earth file</dd></div>
+        <div><dt>KMZ</dt><dd>Compressed KML</dd></div>
+      </dl>
+      <div class="field">
+        <label for="upload-name">Layer name</label>
+        <input class="input" type="text" id="upload-name" required autocomplete="off" placeholder="e.g. Riyadh bus stops">
+      </div>
+      <div class="field">
+        <label for="upload-description">Description <span class="field-optional">(optional)</span></label>
+        <textarea class="textarea" id="upload-description" rows="2" placeholder="What is this data about?"></textarea>
       </div>
     </div>
-    <form id="upload-form" class="modal-form">
-      <div class="form-group">
-        <label for="upload-name">Layer name</label>
-        <input type="text" id="upload-name" required autocomplete="off" placeholder="e.g. Riyadh bus stops" data-autofocus>
-      </div>
-      <div class="form-group">
-        <label for="upload-description">Description</label>
-        <textarea id="upload-description" rows="2" placeholder="Optional"></textarea>
-      </div>
-      <div class="form-group">
-        <label for="upload-file">File</label>
-        <input type="file" id="upload-file" accept=".zip,.kml,.kmz,application/zip,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" required>
-        <div class="upload-allowed" aria-label="Allowed file types">
-          <div class="upload-allowed-rows">
-            <div class="upload-allowed-row">
-              <span class="upload-allowed-ext">ZIP</span>
-              <span>Shapefile package (.shp, .shx, .dbf)</span>
-            </div>
-            <div class="upload-allowed-row">
-              <span class="upload-allowed-ext">KML</span>
-              <span>Google Earth file</span>
-            </div>
-            <div class="upload-allowed-row">
-              <span class="upload-allowed-ext">KMZ</span>
-              <span>Compressed KML</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn" data-close-modal="upload-modal">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="upload-submit">Upload</button>
-      </div>
-    </form>
-  </div>
+    <footer class="modal-foot">
+      <button type="button" class="btn" data-close-modal="upload-modal">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="upload-submit">Upload</button>
+    </footer>
+  </form>
 </div>
 
 <div id="rename-modal" class="modal-backdrop hidden">
-  <div class="modal modal-confirm" role="dialog" aria-labelledby="rename-modal-title">
-    <div class="modal-header">
-      <div class="modal-title-row">
-        <span class="modal-header-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M5 19h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-            <path d="M7.5 15.5 16 7l2.5 2.5-8.5 8.5H7.5v-2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <div class="modal-title-copy">
-          <h2 id="rename-modal-title">Rename layer</h2>
-          <p class="modal-sub">Change the name or description.</p>
-        </div>
-      </div>
-    </div>
-    <form id="rename-form" class="modal-form">
+  <form id="rename-form" class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title">
+    {% include "includes/modal_head.html" with id="rename-modal-title" icon="pencil" title="Rename layer" sub="Change the name or description." close="rename-modal" %}
+    <div class="modal-body">
       <input type="hidden" id="rename-id">
-      <div class="form-group">
+      <div class="field">
         <label for="rename-name">Layer name</label>
-        <input type="text" id="rename-name" required data-autofocus>
+        <input class="input" type="text" id="rename-name" required data-autofocus>
       </div>
-      <div class="form-group">
-        <label for="rename-description">Description</label>
-        <textarea id="rename-description" rows="2"></textarea>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn" data-close-modal="rename-modal">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<div id="style-modal" class="modal-backdrop hidden" data-modal-static data-mapbox-token="{{ MAPBOX_ACCESS_TOKEN }}">
-  <div class="modal modal-style" role="dialog" aria-labelledby="style-modal-title">
-    <div class="modal-header">
-      <div class="modal-title-row">
-        <span class="modal-header-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M4 20h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-            <path d="M8 16l9.2-9.2a1.8 1.8 0 0 0-2.5-2.5L5.5 13.5 4 20l6.5-1.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <div class="modal-title-copy">
-          <h2 id="style-modal-title">Style</h2>
-          <p class="modal-sub">Change how this layer looks on the map.</p>
-        </div>
+      <div class="field">
+        <label for="rename-description">Description <span class="field-optional">(optional)</span></label>
+        <textarea class="textarea" id="rename-description" rows="2"></textarea>
       </div>
     </div>
-    <form id="style-form" class="modal-form style-form">
-      <input type="hidden" id="style-id">
-
-      <div class="style-editor">
-        <div class="style-controls">
-          <section class="style-panel">
-            <h3 class="style-panel-title">Colors</h3>
-            <div class="form-grid">
-              <div class="form-group" id="style-fill-color-wrap">
-                <label for="style-fill-color">Color</label>
-                <div class="color-field">
-                  <input type="color" id="style-fill-color-picker" value="#0F2D53" aria-label="Layer color">
-                  <input type="text" id="style-fill-color" placeholder="#0F2D53" spellcheck="false">
-                </div>
-              </div>
-              <div class="form-group" id="style-stroke-color-wrap">
-                <label for="style-stroke-color">Outline</label>
-                <div class="color-field">
-                  <input type="color" id="style-stroke-color-picker" value="#0a2140" aria-label="Outline color">
-                  <input type="text" id="style-stroke-color" placeholder="#0a2140" spellcheck="false">
-                </div>
-              </div>
-              <div class="form-group" id="style-stroke-width-wrap">
-                <label for="style-stroke-width" id="style-stroke-width-label">Width</label>
-                <input type="number" id="style-stroke-width" min="0" step="0.5" value="1">
-              </div>
-              <div class="form-group">
-                <label for="style-opacity">Opacity</label>
-                <input type="number" id="style-opacity" min="0" max="1" step="0.05" placeholder="Auto">
-              </div>
-            </div>
-          </section>
-
-          <section class="style-panel">
-            <h3 class="style-panel-title">Color by</h3>
-            <p class="style-panel-hint">Use a field to give each value its own color.</p>
-            <div class="form-grid">
-              <div class="form-group form-grid-span">
-                <label for="style-color-by-field">Field</label>
-                <select id="style-color-by-field"><option value="">None</option></select>
-              </div>
-            </div>
-            <div id="style-color-by-rows" class="style-category-rows hidden" aria-live="polite"></div>
-          </section>
-
-          <section id="style-marker-panel" class="style-panel hidden">
-            <h3 class="style-panel-title">Markers</h3>
-            <p class="style-panel-hint">Choose how points show up on the map.</p>
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="style-marker-type">Type</label>
-                <select id="style-marker-type">
-                  <option value="circle">Circle</option>
-                  <option value="icon">Icon</option>
-                </select>
-              </div>
-              <div class="form-group" id="style-marker-size-wrap">
-                <label for="style-marker-size">Size</label>
-                <input type="number" id="style-marker-size" min="0.25" max="4" step="0.05" value="1" title="1 is the default size">
-              </div>
-              <div class="form-group" id="style-default-icon-wrap">
-                <label for="style-default-icon">Icon</label>
-                <select id="style-default-icon"></select>
-              </div>
-              <div class="form-group form-grid-span" id="style-icon-by-wrap">
-                <label for="style-icon-by-field">Icon by</label>
-                <select id="style-icon-by-field"><option value="">Same for all</option></select>
-              </div>
-            </div>
-            <div id="style-icon-by-rows" class="style-category-rows hidden" aria-live="polite"></div>
-          </section>
-
-          <section class="style-panel">
-            <h3 class="style-panel-title">Labels</h3>
-            <div class="form-grid">
-              <div class="form-group form-grid-span">
-                <label for="label-field">Text</label>
-                <select id="label-field"><option value="">None</option></select>
-              </div>
-              <div class="form-group" id="label-color-wrap">
-                <label for="label-color">Text color</label>
-                <div class="color-field">
-                  <input type="color" id="label-color-picker" value="#0F2D53" aria-label="Label text color">
-                  <input type="text" id="label-color" placeholder="#0F2D53" spellcheck="false">
-                </div>
-              </div>
-              <div class="form-group" id="label-size-wrap">
-                <label for="label-size">Size</label>
-                <input type="number" id="label-size" min="8" max="36" value="12">
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <aside class="style-preview-card" id="style-preview-card" aria-live="polite">
-          <div class="style-preview-head">
-            <h3 class="style-panel-title">Preview</h3>
-            <div class="style-preview-head-end">
-              <span id="style-preview-kind" class="style-preview-kind">Line</span>
-              <button type="button" class="style-preview-expand-btn" id="style-preview-expand" aria-label="Expand preview" title="Expand preview">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </button>
-              <button type="button" class="style-preview-expand-btn hidden" id="style-preview-collapse" aria-label="Exit preview" title="Exit preview">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M4.5 9H9V4.5M15 4.5V9h4.5M4.5 15H9v4.5M15 19.5V15h4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div id="style-preview" class="style-preview" data-kind="line">
-            <div id="style-preview-map" class="style-preview-map" role="application" aria-label="Live style preview"></div>
-            <p id="style-preview-status" class="style-preview-status">Loading map...</p>
-          </div>
-        </aside>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn" id="style-cancel-btn">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save</button>
-      </div>
-    </form>
-  </div>
+    <footer class="modal-foot">
+      <button type="button" class="btn" data-close-modal="rename-modal">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </footer>
+  </form>
 </div>
-<div id="style-preview-backdrop" class="style-preview-backdrop hidden" aria-hidden="true"></div>
 
+{% include "layers/style_modal.html" %}
 {% include "includes/share_modal.html" with kind="layer" %}
 
 <div id="delete-layer-modal" class="modal-backdrop hidden">
-  <div class="modal modal-confirm" role="dialog" aria-labelledby="delete-layer-modal-title" aria-describedby="delete-layer-modal-desc">
-    <div class="modal-header is-danger">
-      <div class="modal-title-row">
-        <span class="modal-header-icon is-danger" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M5 7h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-            <path d="M9 7V5h6v2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M8 7l1 12h6l1-12" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <div class="modal-title-copy">
-          <h2 id="delete-layer-modal-title">Delete layer</h2>
-          <p class="modal-sub" id="delete-layer-modal-desc">Its features and data table are removed too.</p>
-        </div>
-      </div>
-    </div>
+  <div class="modal modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="delete-layer-modal-title" aria-describedby="delete-layer-modal-desc">
+    {% include "includes/modal_head.html" with id="delete-layer-modal-title" icon="trash" title="Delete layer" sub="Its features and data table are removed too." sub_id="delete-layer-modal-desc" danger=True %}
     <div class="modal-body">
       <input type="hidden" id="delete-layer-id">
-      <div class="confirm-callout">
-        <p class="confirm-label">You're about to delete</p>
-        <p class="confirm-name" id="delete-layer-name"></p>
-        <p class="confirm-note">This can't be undone.</p>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn" data-close-modal="delete-layer-modal">Cancel</button>
-        <button type="button" class="btn btn-danger-solid" id="delete-layer-confirm">Delete layer</button>
+      <div class="confirm">
+        <strong id="delete-layer-name"></strong>
+        <span>You're about to delete this layer. This can't be undone.</span>
       </div>
     </div>
+    <footer class="modal-foot">
+      <button type="button" class="btn" data-close-modal="delete-layer-modal">Cancel</button>
+      <button type="button" class="btn btn-danger" id="delete-layer-confirm">Delete layer</button>
+    </footer>
   </div>
 </div>
-
 {% endblock %}
+
 {% block extra_scripts %}
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
 <script src="{% static 'js/mapbox_rtl.js' %}"></script>
 <script type="module" src="{% static 'js/sdk_shared.js' %}"></script>
+<script src="{% static 'js/share_ui.js' %}"></script>
 <script src="{% static 'js/layers.js' %}"></script>
 {% endblock %}

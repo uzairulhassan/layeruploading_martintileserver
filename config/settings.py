@@ -116,12 +116,6 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
-# Never gzip already-compressed media: Range requests for <video> break intermittently.
-WHITENOISE_SKIP_COMPRESS_EXTENSIONS = (
-    "jpg", "jpeg", "png", "gif", "webp", "zip", "gz", "tgz", "bz2", "tbz",
-    "xz", "br", "swf", "flv", "woff", "woff2",
-    "mp4", "webm", "mp3", "ogg", "mov",
-)
 
 # public/ is served as is, at the site root: /sdk/<version>/ is the map script other apps load.
 # Its names have no content hash, so browsers check for a new version on every page load.

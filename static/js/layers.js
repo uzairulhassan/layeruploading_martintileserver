@@ -1,23 +1,8 @@
+/** Layers page: the list, upload, rename, delete, sharing and the style editor. */
+
 let CURRENT_LAYERS = [];
-
-const LAYER_ICONS = {
-  pin: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5c-3.6 0-6.5 2.9-6.5 6.5 0 4.6 5.2 11.1 6.1 12.2a.5.5 0 0 0 .8 0c.9-1.1 6.1-7.6 6.1-12.2 0-3.6-2.9-6.5-6.5-6.5Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.7"/></svg>',
-  map: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5 9 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4.5v13M15 6.5v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  fill: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 9.5 12 4.5l7.5 5v9.5L12 21.5 4.5 19V9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
-  layers: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4.5 3.5 9 12 13.5 20.5 9 12 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3.5 13 12 17.5 20.5 13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  style: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M8 16l9.2-9.2a1.8 1.8 0 0 0-2.5-2.5L5.5 13.5 4 20l6.5-1.5z"/></svg>',
-  share: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="12" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="19" r="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M8.4 13.2l7.2 4.1M15.6 6.7l-7.2 4.1" stroke="currentColor" stroke-width="1.7"/></svg>',
-  rename: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14"/><path d="M7.5 15.5 16 7l2.5 2.5-8.5 8.5H7.5v-2.5Z"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M8 7l1 12h6l1-12"/></svg>',
-};
-
-function geometryTone(geometryType) {
-  const g = String(geometryType || "").toLowerCase();
-  if (g.includes("point")) return { tone: "blue", icon: "pin" };
-  if (g.includes("line")) return { tone: "green", icon: "map" };
-  if (g.includes("polygon")) return { tone: "purple", icon: "fill" };
-  return { tone: "blue", icon: "layers" };
-}
+let LAYER_FILTER = "all";
+let LAYER_SEARCH = "";
 
 async function loadLayers() {
   try {
@@ -36,61 +21,87 @@ async function loadLayers() {
 function groupBadge(layer) {
   const group = layer.group_detail;
   if (!group) return "";
-  const fmt = String(group.source_format || "").toUpperCase();
-  const label = fmt ? `${fmt} group` : "Group";
-  return `<span class="badge badge-access" title="${Auth.escapeHtml(group.name || "KML/KMZ group")}">${Auth.escapeHtml(label)}</span>`;
+  const label = `${String(group.source_format || "").toUpperCase()} group`.trim();
+  return `<span class="badge" title="${Auth.escapeHtml(group.name || "KML/KMZ group")}">${Auth.escapeHtml(label)}</span>`;
+}
+
+function filteredLayers() {
+  const query = LAYER_SEARCH.trim().toLowerCase();
+  return CURRENT_LAYERS.filter((layer) => {
+    if (LAYER_FILTER !== "all" && (layer.my_permission === "owner") !== (LAYER_FILTER === "owned")) return false;
+    return !query || `${layer.name} ${layer.description || ""}`.toLowerCase().includes(query);
+  });
+}
+
+function emptyLayersHtml() {
+  if (!CURRENT_LAYERS.length) {
+    return `<div class="empty"><span class="icon-tile">${UI.icon("layers")}</span><strong>No layers yet</strong>
+      <span>Upload a zipped shapefile, KML or KMZ file to get started.</span>
+      <button type="button" class="btn btn-primary" data-open-upload>${UI.icon("upload")}Upload layer</button></div>`;
+  }
+  return `<div class="empty"><span class="icon-tile">${UI.icon("search")}</span><strong>No matching layers</strong><span>Try another search or filter.</span></div>`;
+}
+
+function layerActionsHtml(layer) {
+  const action = (name, icon, label, extra = "") =>
+    `<button type="button" class="icon-btn${extra}" data-action="${name}" data-id="${layer.id}" aria-label="${label} ${Auth.escapeHtml(layer.name)}" title="${label}">${UI.icon(icon)}</button>`;
+  return `
+    <button type="button" class="btn btn-sm" data-action="style" data-id="${layer.id}">${UI.icon("brush")}Style</button>
+    ${layer.my_permission === "owner"
+      ? action("share", "share", "Share") + action("rename", "pencil", "Rename") + action("delete", "trash", "Delete", " is-danger")
+      : ""}`;
+}
+
+function layerRowHtml(layer) {
+  const owner = layer.my_permission === "owner"
+    ? "You"
+    : (layer.owner_detail?.display_name || layer.owner_detail?.username || "");
+  return `
+    <tr>
+      <td>
+        <div class="entity">
+          ${UI.layerGlyph(layer)}
+          <div class="entity-copy">
+            <span class="entity-name"><span class="truncate" title="${Auth.escapeHtml(layer.name)}">${Auth.escapeHtml(layer.name)}</span>${groupBadge(layer)}</span>
+            ${layer.description ? `<span class="entity-desc truncate">${Auth.escapeHtml(layer.description)}</span>` : ""}
+          </div>
+        </div>
+      </td>
+      <td data-label="Type">${Auth.geometryLabel(layer.geometry_type)}</td>
+      <td data-label="Features" class="is-number">${Number(layer.feature_count || 0).toLocaleString()}</td>
+      <td data-label="Owner">${Auth.escapeHtml(owner)}</td>
+      <td data-label="Access"><span class="badge has-dot" data-perm="${Auth.escapeHtml(layer.my_permission || "")}">${Auth.escapeHtml(Auth.accessLabel(layer.my_permission))}</span></td>
+      <td class="cell-actions"><div>${layerActionsHtml(layer)}</div></td>
+    </tr>`;
 }
 
 function renderLayers() {
   const tbody = document.getElementById("layers-tbody");
-  if (!CURRENT_LAYERS.length) {
-    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><strong>No layers yet</strong>Upload a zipped shapefile, KML or KMZ file to get started.</div></td></tr>`;
-    return;
-  }
-  tbody.innerHTML = CURRENT_LAYERS.map((layer) => {
-    const meta = geometryTone(layer.geometry_type);
-    const owner = layer.my_permission === "owner"
-      ? "You"
-      : (layer.owner_detail ? (layer.owner_detail.display_name || layer.owner_detail.username) : "");
-    return `
-    <tr>
-      <td data-label="Name">
-        <div class="cell-entity">
-          <span class="cell-icon tone-${meta.tone}" aria-hidden="true">${LAYER_ICONS[meta.icon]}</span>
-          <span class="cell-entity-name">${Auth.escapeHtml(layer.name)}</span>
-          ${groupBadge(layer)}
-        </div>
-      </td>
-      <td data-label="Type">${Auth.geometryLabel(layer.geometry_type)}</td>
-      <td data-label="Features"><span class="cell-count">${Number(layer.feature_count || 0).toLocaleString()}</span></td>
-      <td data-label="Owner">${Auth.escapeHtml(owner)}</td>
-      <td data-label="Access"><span class="badge badge-access" data-perm="${Auth.escapeHtml(layer.my_permission || "")}">${Auth.escapeHtml(Auth.accessLabel(layer.my_permission))}</span></td>
-      <td class="table-actions" data-label="Actions">
-        <div class="action-btn-row">
-          <button type="button" class="action-btn is-accent" data-action="style" data-id="${layer.id}" title="Style">
-            ${LAYER_ICONS.style}<span>Style</span>
-          </button>
-          ${layer.my_permission === "owner" ? `
-            <button type="button" class="action-btn is-accent" data-action="share" data-id="${layer.id}" title="Share">
-              ${LAYER_ICONS.share}<span>Share</span>
-            </button>
-            <button type="button" class="action-btn is-accent" data-action="rename" data-id="${layer.id}" title="Rename">
-              ${LAYER_ICONS.rename}<span>Rename</span>
-            </button>
-            <button type="button" class="action-btn is-danger" data-action="delete" data-id="${layer.id}" title="Delete">
-              ${LAYER_ICONS.trash}<span>Delete</span>
-            </button>
-          ` : ""}
-        </div>
-      </td>
-    </tr>
-  `;
-  }).join("");
-
-  tbody.querySelectorAll("button[data-action]").forEach((btn) => {
+  const layers = filteredLayers();
+  tbody.innerHTML = layers.length
+    ? layers.map(layerRowHtml).join("")
+    : `<tr class="is-empty"><td colspan="6">${emptyLayersHtml()}</td></tr>`;
+  tbody.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => handleRowAction(btn.dataset.action, btn.dataset.id));
   });
+  tbody.querySelector("[data-open-upload]")?.addEventListener("click", openUploadModal);
 }
+
+document.querySelectorAll("[data-layer-filter]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    LAYER_FILTER = btn.dataset.layerFilter;
+    document.querySelectorAll("[data-layer-filter]").forEach((item) => {
+      item.classList.toggle("is-active", item === btn);
+      item.setAttribute("aria-pressed", String(item === btn));
+    });
+    renderLayers();
+  });
+});
+
+document.getElementById("layers-search").addEventListener("input", (event) => {
+  LAYER_SEARCH = event.target.value;
+  renderLayers();
+});
 
 function findLayer(id) {
   return CURRENT_LAYERS.find((l) => String(l.id) === String(id));
@@ -101,7 +112,7 @@ function handleRowAction(action, id) {
   if (action === "style") openStyleModal(layer);
   if (action === "rename") openRenameModal(layer);
   if (action === "share") openShareModal(layer);
-  if (action === "delete") deleteLayer(layer);
+  if (action === "delete") openDeleteLayerModal(layer);
 }
 
 // ---- Upload ----
@@ -117,17 +128,55 @@ function isAllowedUploadFile(file) {
   return Boolean(file) && UPLOAD_EXTENSIONS.includes(uploadFileExtension(file.name));
 }
 
-document.getElementById("open-upload-modal").addEventListener("click", () => {
-  Auth.openModal("upload-modal");
-});
-
-document.getElementById("upload-file").addEventListener("change", () => {
+/** Show the chosen file, or the prompt when there is none. A new layer takes the file's name. */
+function showUploadFile() {
   const file = document.getElementById("upload-file").files[0];
+  const drop = document.getElementById("upload-drop");
+  drop.classList.toggle("has-file", Boolean(file));
+  document.getElementById("upload-file-name").textContent = file ? file.name : "Drop your file here";
+  document.getElementById("upload-file-hint").innerHTML = file
+    ? `${(file.size / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB, <span class="link">choose another</span>`
+    : `or <span class="link">choose it from your computer</span>`;
+  const name = document.getElementById("upload-name");
+  if (file && !name.value.trim()) name.value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+}
+
+function openUploadModal() {
+  Auth.openModal("upload-modal");
+}
+
+document.getElementById("open-upload-modal").addEventListener("click", openUploadModal);
+
+document.getElementById("upload-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
   if (file && !isAllowedUploadFile(file)) {
     Toast.error(UPLOAD_TYPE_ERROR);
-    document.getElementById("upload-file").value = "";
+    event.target.value = "";
   }
+  showUploadFile();
 });
+
+function bindUploadDrop() {
+  const drop = document.getElementById("upload-drop");
+  const input = document.getElementById("upload-file");
+  ["dragenter", "dragover"].forEach((type) => drop.addEventListener(type, (event) => {
+    event.preventDefault();
+    drop.classList.add("is-over");
+  }));
+  ["dragleave", "drop"].forEach((type) => drop.addEventListener(type, (event) => {
+    event.preventDefault();
+    drop.classList.remove("is-over");
+  }));
+  drop.addEventListener("drop", (event) => {
+    if (!event.dataTransfer.files.length) return;
+    const chosen = new DataTransfer();
+    chosen.items.add(event.dataTransfer.files[0]);
+    input.files = chosen.files;
+    input.dispatchEvent(new Event("change"));
+  });
+}
+
+bindUploadDrop();
 
 document.getElementById("upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -151,7 +200,8 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
 
   const submitBtn = document.getElementById("upload-submit");
   submitBtn.disabled = true;
-  submitBtn.textContent = "Uploading...";
+  submitBtn.textContent = "Uploading…";
+  document.getElementById("upload-drop").classList.add("is-busy");
 
   const formData = new FormData();
   formData.append("name", name);
@@ -165,6 +215,7 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
       throw new Error(Toast.fromApiBody(body, "Couldn't upload the file.", { status: res.status }));
     }
     document.getElementById("upload-form").reset();
+    showUploadFile();
     Auth.closeModal("upload-modal");
     await loadLayers();
     if (body.group) {
@@ -179,6 +230,7 @@ document.getElementById("upload-form").addEventListener("submit", async (event) 
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Upload";
+    document.getElementById("upload-drop").classList.remove("is-busy");
   }
 });
 
@@ -220,10 +272,6 @@ function openDeleteLayerModal(layer) {
   document.getElementById("delete-layer-id").value = layer.id;
   document.getElementById("delete-layer-name").textContent = layer.name;
   Auth.openModal("delete-layer-modal");
-}
-
-async function deleteLayer(layer) {
-  openDeleteLayerModal(layer);
 }
 
 document.getElementById("delete-layer-confirm").addEventListener("click", async () => {
@@ -298,9 +346,6 @@ let STYLE_PREVIEW_SOURCE_ID = null;
 let STYLE_PREVIEW_REQ = 0;
 let STYLE_PREVIEW_TIMER = null;
 let STYLE_PREVIEW_FIT_KEY = "";
-let STYLE_PREVIEW_EXPANDED = false;
-/** Where to put the preview card back after expand (body portal). */
-let STYLE_PREVIEW_HOME = null;
 
 const CATEGORY_PALETTE = [
   "#2563eb", "#16a34a", "#ea580c", "#dc2626", "#7c3aed",
@@ -446,7 +491,7 @@ function renderColorByRows(values, categories) {
   if (!container) return;
   const keys = values || [];
   if (!keys.length) {
-    container.innerHTML = `<p class="style-panel-hint">This field has no values.</p>`;
+    container.innerHTML = `<p class="field-hint">This field has no values.</p>`;
     container.classList.remove("hidden");
     return;
   }
@@ -457,11 +502,11 @@ function renderColorByRows(values, categories) {
     const safe = Auth.escapeHtml(key);
     const id = `color-by-${idx}`;
     return `
-      <div class="style-category-row" data-category-index="${idx}">
+      <div class="category-row" data-category-index="${idx}">
         <label for="${id}" title="${safe}">${safe}</label>
         <div class="color-field">
           <input type="color" id="${id}-picker" value="${color}" aria-label="Color for ${safe}">
-          <input type="text" id="${id}" data-color-text value="${color}" spellcheck="false">
+          <input class="input" type="text" id="${id}" data-color-text value="${color}" spellcheck="false">
         </div>
       </div>`;
   }).join("");
@@ -482,7 +527,7 @@ function renderIconByRows(values, categories, defaultIcon, defaultSize = 1) {
   if (!container) return;
   const keys = values || [];
   if (!keys.length) {
-    container.innerHTML = `<p class="style-panel-hint">This field has no values.</p>`;
+    container.innerHTML = `<p class="field-hint">This field has no values.</p>`;
     container.classList.remove("hidden");
     return;
   }
@@ -494,10 +539,10 @@ function renderIconByRows(values, categories, defaultIcon, defaultSize = 1) {
     const safe = Auth.escapeHtml(key);
     const id = `icon-by-${idx}`;
     return `
-      <div class="style-category-row is-icon" data-icon-index="${idx}">
+      <div class="category-row is-icon" data-icon-index="${idx}">
         <label for="${id}" title="${safe}">${safe}</label>
-        <select id="${id}" aria-label="Icon for ${safe}">${iconOptionsHtml(spec.icon)}</select>
-        <input type="number" id="${id}-size" data-icon-size min="0.25" max="4" step="0.05" value="${spec.size}" aria-label="Size for ${safe}" title="Size">
+        <select class="select" id="${id}" aria-label="Icon for ${safe}">${iconOptionsHtml(spec.icon)}</select>
+        <input class="input" type="number" id="${id}-size" data-icon-size min="0.25" max="4" step="0.05" value="${spec.size}" aria-label="Size for ${safe}" title="Size">
       </div>`;
   }).join("");
   container.classList.remove("hidden");
@@ -552,14 +597,14 @@ async function refreshColorByValues(preferredCategories = {}) {
     return;
   }
   if (container) {
-    container.innerHTML = `<p class="style-panel-hint">Loading values...</p>`;
+    container.innerHTML = `<p class="field-hint">Loading values…</p>`;
     container.classList.remove("hidden");
   }
   const values = await fetchDistinctAttributeValues(layerId, field);
   if (reqId !== STYLE_COLOR_BY_REQ) return;
   if (!values) {
     if (container) {
-      container.innerHTML = `<p class="style-panel-hint">Couldn't load values.</p>`;
+      container.innerHTML = `<p class="field-hint">Couldn't load values.</p>`;
     }
     syncStyleFormVisibility();
     return;
@@ -584,14 +629,14 @@ async function refreshIconByValues(preferredCategories = {}) {
     return;
   }
   if (container) {
-    container.innerHTML = `<p class="style-panel-hint">Loading values...</p>`;
+    container.innerHTML = `<p class="field-hint">Loading values…</p>`;
     container.classList.remove("hidden");
   }
   const values = await fetchDistinctAttributeValues(layerId, field);
   if (reqId !== STYLE_ICON_BY_REQ) return;
   if (!values) {
     if (container) {
-      container.innerHTML = `<p class="style-panel-hint">Couldn't load values.</p>`;
+      container.innerHTML = `<p class="field-hint">Couldn't load values.</p>`;
     }
     syncStyleFormVisibility();
     return;
@@ -606,7 +651,7 @@ function setStyleFieldHidden(id, hidden) {
 }
 
 function currentStyleKind() {
-  return document.getElementById("style-preview")?.dataset.kind || "line";
+  return styleGeometryKind(STYLE_ACTIVE_LAYER?.geometry_type);
 }
 
 function isColorByActive() {
@@ -758,7 +803,7 @@ function fitStylePreviewToBounds(bounds, layerId) {
       [minx, miny],
       [maxx, maxy],
     ],
-    { padding: 36, maxZoom: 14, duration: 0 },
+    { padding: 48, maxZoom: 14, duration: 0 },
   );
 }
 
@@ -810,7 +855,7 @@ async function ensureStylePreviewMap() {
   }
 
   mapboxgl.accessToken = token;
-  setStylePreviewStatus("Loading map...");
+  setStylePreviewStatus("Loading map…");
 
   STYLE_PREVIEW_MAP = new mapboxgl.Map({
     container,
@@ -838,7 +883,7 @@ async function refreshStylePreviewNow() {
   updateStylePreviewKindBadge(draft.values);
 
   const reqId = ++STYLE_PREVIEW_REQ;
-  setStylePreviewStatus("Updating style...");
+  setStylePreviewStatus("Updating style…");
   try {
     const map = await ensureStylePreviewMap();
     if (!map || reqId !== STYLE_PREVIEW_REQ) return;
@@ -873,53 +918,7 @@ function updateStylePreview() {
   }, 280);
 }
 
-function setStylePreviewExpanded(expanded) {
-  STYLE_PREVIEW_EXPANDED = !!expanded;
-  const card = document.getElementById("style-preview-card");
-  const backdrop = document.getElementById("style-preview-backdrop");
-  const expandBtn = document.getElementById("style-preview-expand");
-  const collapseBtn = document.getElementById("style-preview-collapse");
-
-  if (card) {
-    if (STYLE_PREVIEW_EXPANDED) {
-      // Move above the style-modal stacking context so the glassy backdrop can sit under the card.
-      if (!STYLE_PREVIEW_HOME) {
-        STYLE_PREVIEW_HOME = { parent: card.parentNode, next: card.nextSibling };
-        const slot = document.createElement("div");
-        slot.id = "style-preview-slot";
-        slot.className = "style-preview-slot";
-        slot.setAttribute("aria-hidden", "true");
-        STYLE_PREVIEW_HOME.parent.insertBefore(slot, card);
-        document.body.appendChild(card);
-      }
-      card.classList.add("is-expanded");
-    } else {
-      card.classList.remove("is-expanded");
-      if (STYLE_PREVIEW_HOME?.parent) {
-        const slot = document.getElementById("style-preview-slot");
-        if (slot?.parentNode) {
-          slot.parentNode.replaceChild(card, slot);
-        } else if (STYLE_PREVIEW_HOME.next?.parentNode === STYLE_PREVIEW_HOME.parent) {
-          STYLE_PREVIEW_HOME.parent.insertBefore(card, STYLE_PREVIEW_HOME.next);
-        } else {
-          STYLE_PREVIEW_HOME.parent.appendChild(card);
-        }
-        STYLE_PREVIEW_HOME = null;
-      }
-    }
-  }
-
-  backdrop?.classList.toggle("hidden", !STYLE_PREVIEW_EXPANDED);
-  expandBtn?.classList.toggle("hidden", STYLE_PREVIEW_EXPANDED);
-  collapseBtn?.classList.toggle("hidden", !STYLE_PREVIEW_EXPANDED);
-  if (backdrop) backdrop.setAttribute("aria-hidden", STYLE_PREVIEW_EXPANDED ? "false" : "true");
-  requestAnimationFrame(() => {
-    STYLE_PREVIEW_MAP?.resize();
-  });
-}
-
 function closeStyleModal() {
-  setStylePreviewExpanded(false);
   destroyStylePreviewMap();
   STYLE_ACTIVE_LAYER = null;
   Auth.closeModal("style-modal");
@@ -930,8 +929,7 @@ function openStyleModal(layer) {
   document.getElementById("style-id").value = layer.id;
 
   const kind = styleGeometryKind(layer.geometry_type);
-  const preview = document.getElementById("style-preview");
-  if (preview) preview.dataset.kind = kind;
+  document.getElementById("style-modal-title").textContent = `Style ${layer.name}`;
 
   const style = layer.style || {};
   setColorPair("style-fill-color", "style-fill-color-picker", style.color, "#0F2D53");
@@ -976,8 +974,8 @@ function openStyleModal(layer) {
   document.getElementById("label-size").value = labelConfig.size || 12;
 
   const hasAttributes = fields.length > 0;
-  colorBySelect?.closest(".style-panel")?.classList.toggle("hidden", !hasAttributes);
-  labelSelect.closest(".style-panel")?.classList.toggle("hidden", !hasAttributes);
+  colorBySelect?.closest(".studio-panel")?.classList.toggle("hidden", !hasAttributes);
+  labelSelect.closest(".studio-panel")?.classList.toggle("hidden", !hasAttributes);
   if (!hasAttributes) {
     if (colorBySelect) colorBySelect.value = "";
     labelSelect.value = "";
@@ -987,10 +985,6 @@ function openStyleModal(layer) {
   document.getElementById("style-form").querySelectorAll("input,select,button[type=submit]").forEach((el) => {
     el.disabled = !canEdit;
   });
-  // Keep expand/collapse usable while editing is locked.
-  document.getElementById("style-preview-expand").disabled = false;
-  document.getElementById("style-preview-collapse").disabled = false;
-
   STYLE_COLOR_CATEGORIES = { ...(colorBy?.categories || {}) };
   STYLE_ICON_CATEGORIES = normalizeIconCategoryMap(
     marker.iconBy?.categories || {},
@@ -1000,7 +994,6 @@ function openStyleModal(layer) {
   clearCategoryRows("style-color-by-rows");
   clearCategoryRows("style-icon-by-rows");
   STYLE_PREVIEW_FIT_KEY = "";
-  setStylePreviewExpanded(false);
   syncStyleFormVisibility();
   Auth.openModal("style-modal");
   updateStylePreview();
@@ -1064,22 +1057,8 @@ document.getElementById("style-icon-by-field")?.addEventListener("change", () =>
 });
 
 document.getElementById("style-cancel-btn")?.addEventListener("click", closeStyleModal);
-document.getElementById("style-preview-expand")?.addEventListener("click", () => {
-  setStylePreviewExpanded(true);
-});
-document.getElementById("style-preview-collapse")?.addEventListener("click", () => {
-  setStylePreviewExpanded(false);
-});
-document.getElementById("style-preview-backdrop")?.addEventListener("click", () => {
-  setStylePreviewExpanded(false);
-});
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (STYLE_PREVIEW_EXPANDED) {
-    event.preventDefault();
-    setStylePreviewExpanded(false);
-    return;
-  }
   const modal = document.getElementById("style-modal");
   if (modal && !modal.classList.contains("hidden")) {
     closeStyleModal();

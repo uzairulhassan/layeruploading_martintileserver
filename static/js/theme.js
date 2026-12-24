@@ -1,21 +1,22 @@
 /**
- * GeoLayers themes. Each theme is a full palette (canvas, sidebar, surfaces and accent).
- * Loaded in <head> before main.css so data-theme / data-mode apply before paint.
- * "system" follows the device: Indigo by day, Midnight by night.
+ * GeoLayers themes. Each theme is a palette in css/tokens.css.
+ * Loaded in <head> before the stylesheets so data-theme / data-mode apply before paint.
+ * "system" follows the device: GeoTrak by day, Midnight by night.
  */
 (function (global) {
   const STORAGE_KEY = "geolayers_theme";
   const SYSTEM = "system";
-  const DEFAULT_CHOICE = "indigo";
-  const LIGHT_FALLBACK = "indigo";
+  const DEFAULT_CHOICE = "geotrak";
+  const LIGHT_FALLBACK = "geotrak";
   const DARK_FALLBACK = "midnight";
 
   const THEMES = Object.freeze([
-    { id: "indigo", label: "Indigo", mode: "light", preview: { bg: "#f4f5fb", side: "#161b3d", accent: "#4f46e5", card: "#ffffff" } },
-    { id: "emerald", label: "Emerald", mode: "light", preview: { bg: "#f2f7f4", side: "#0e2a22", accent: "#0f8a63", card: "#ffffff" } },
-    { id: "sunset", label: "Sunset", mode: "light", preview: { bg: "#faf6f1", side: "#2b1710", accent: "#d9541e", card: "#ffffff" } },
-    { id: "midnight", label: "Midnight", mode: "dark", preview: { bg: "#0b1120", side: "#121b31", accent: "#6d8bff", card: "#111a2e" } },
-    { id: "carbon", label: "Carbon", mode: "dark", preview: { bg: "#0e1012", side: "#171a1e", accent: "#2dd4bf", card: "#15181b" } },
+    { id: "geotrak", label: "GeoTrak", mode: "light" },
+    { id: "indigo", label: "Indigo", mode: "light" },
+    { id: "emerald", label: "Emerald", mode: "light" },
+    { id: "sunset", label: "Sunset", mode: "light" },
+    { id: "midnight", label: "Midnight", mode: "dark" },
+    { id: "carbon", label: "Carbon", mode: "dark" },
   ]);
 
   const BY_ID = Object.freeze(Object.fromEntries(THEMES.map((t) => [t.id, t])));
@@ -68,47 +69,49 @@
     syncOptions();
   }
 
-  function transition(swap) {
-    if (typeof document.startViewTransition === "function" && !(reducedMotion && reducedMotion.matches)) {
-      document.startViewTransition(swap);
-    } else {
+  /** ``from`` is the button that was pressed: the new look opens out from it. */
+  function transition(swap, from) {
+    if (typeof document.startViewTransition !== "function" || (reducedMotion && reducedMotion.matches)) {
       swap();
+      return;
     }
+    const root = document.documentElement;
+    if (from) {
+      const box = from.getBoundingClientRect();
+      root.style.setProperty("--reveal-x", `${box.left + box.width / 2}px`);
+      root.style.setProperty("--reveal-y", `${box.top + box.height / 2}px`);
+    }
+    root.classList.add("is-theming");
+    document.startViewTransition(swap).finished.finally(() => root.classList.remove("is-theming"));
   }
 
-  function setTheme(next) {
+  function setTheme(next, from) {
     const value = normalize(next) || DEFAULT_CHOICE;
     if (value === choice) return;
     choice = value;
     persist();
-    transition(apply);
+    transition(apply, from);
   }
 
-  function preview(p) {
-    return `<span class="theme-preview" aria-hidden="true" style="--p-bg:${p.bg};--p-side:${p.side};--p-accent:${p.accent};--p-card:${p.card}">
-      <span class="theme-preview-side"></span>
-      <span class="theme-preview-main"><span class="theme-preview-card"></span><span class="theme-preview-pill"></span></span>
+  /** A tiny page in the theme's own colours: data-theme gives it that theme's tokens. */
+  function preview(theme) {
+    return `<span class="theme-preview" data-theme="${theme.id}" data-mode="${theme.mode}">
+      <span class="theme-preview-bar"></span><span class="theme-preview-hero"></span><span class="theme-preview-card"></span><span class="theme-preview-pill"></span>
     </span>`;
   }
 
-  function option(id, label, previewHtml) {
+  function option(id, label, previews) {
     return `<button type="button" class="theme-option" role="menuitemradio" data-theme-option="${id}" aria-checked="false">
-      ${previewHtml}<span class="theme-option-label">${label}</span>
+      <span class="theme-swatch" aria-hidden="true">${previews}</span><span class="theme-option-label">${label}</span>
     </button>`;
   }
 
   function markup() {
-    const light = BY_ID[LIGHT_FALLBACK].preview;
-    const dark = BY_ID[DARK_FALLBACK].preview;
-    const systemPreview = `<span class="theme-preview is-split" aria-hidden="true">
-      <span style="--p-bg:${light.bg};--p-side:${light.side};--p-accent:${light.accent};--p-card:${light.card}"></span>
-      <span style="--p-bg:${dark.bg};--p-side:${dark.side};--p-accent:${dark.accent};--p-card:${dark.card}"></span>
-    </span>`;
-    return `<p class="theme-menu-title">Theme</p>
-      <div class="theme-grid">
-        ${THEMES.map((t) => option(t.id, t.label, preview(t.preview))).join("")}
-        ${option(SYSTEM, "Auto", systemPreview)}
-      </div>`;
+    const group = (mode) => THEMES.filter((t) => t.mode === mode).map((t) => option(t.id, t.label, preview(t))).join("");
+    return `<p class="theme-menu-title">Light</p>
+      <div class="theme-grid">${group("light")}</div>
+      <p class="theme-menu-title">Dark and automatic</p>
+      <div class="theme-grid">${group("dark")}${option(SYSTEM, "Match device", preview(BY_ID[LIGHT_FALLBACK]) + preview(BY_ID[DARK_FALLBACK]))}</div>`;
   }
 
   function closeAll(except) {
@@ -125,10 +128,9 @@
   function bindPicker(rootEl) {
     const btn = rootEl.querySelector("[data-theme-trigger]");
     const menu = rootEl.querySelector("[data-theme-menu]");
-    const list = rootEl.querySelector("[data-theme-list]");
-    if (!btn || !menu || !list || rootEl.dataset.themeBound === "1") return;
+    if (!btn || !menu || rootEl.dataset.themeBound === "1") return;
     rootEl.dataset.themeBound = "1";
-    list.innerHTML = markup();
+    menu.innerHTML = markup();
     syncOptions();
 
     btn.addEventListener("click", (event) => {
@@ -139,9 +141,9 @@
       btn.setAttribute("aria-expanded", open ? "true" : "false");
     });
 
-    list.addEventListener("click", (event) => {
+    menu.addEventListener("click", (event) => {
       const opt = event.target.closest("[data-theme-option]");
-      if (opt) setTheme(opt.getAttribute("data-theme-option"));
+      if (opt) setTheme(opt.getAttribute("data-theme-option"), opt);
     });
   }
 

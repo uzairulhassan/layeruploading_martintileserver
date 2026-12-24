@@ -1,0 +1,9 @@
+{# Top of every dialog. Needs id (of the title), icon, title, sub; optional sub_id, danger, close (dialog to close). #}
+<header class="modal-head">
+  <span class="icon-tile{% if danger %} is-danger{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"/></svg></span>
+  <div class="modal-head-copy">
+    <h2 id="{{ id }}">{{ title }}</h2>
+    <p{% if sub_id %} id="{{ sub_id }}"{% endif %}>{{ sub }}</p>
+  </div>
+  {% if close %}<button type="button" class="icon-btn" data-close-modal="{{ close }}" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>{% endif %}
+</header>

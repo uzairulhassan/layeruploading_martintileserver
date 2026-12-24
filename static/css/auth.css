@@ -1,0 +1,233 @@
+/* Sign in, sign up, first setup and error pages. */
+
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem;
+  width: min(84rem, 100% - 6rem);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 2.5rem 0;
+}
+
+.auth-tools {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.5rem;
+  z-index: 10;
+}
+
+.auth-card {
+  padding: 2.5rem;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  animation: rise 0.6s var(--ease);
+}
+
+html[data-mode="dark"] .auth-card {
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-3);
+}
+
+.auth-card .brand-logo {
+  width: 7rem;
+  margin-bottom: 1.75rem;
+}
+
+.auth-card h1 {
+  font-size: 1.65rem;
+  letter-spacing: -0.02em;
+}
+
+.auth-lede {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.auth-form {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 1.75rem;
+}
+
+.auth-form .btn {
+  min-height: 2.875rem;
+  margin-top: 0.4rem;
+}
+
+.auth-foot {
+  margin-top: 1.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.auth-notice {
+  display: flex;
+  gap: 0.7rem;
+  margin-top: 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* --- Error pages --- */
+
+.error-code {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+
+.error-ref {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* --- 3D scene: data layers settle onto a map (js/layers_scene.js) --- */
+
+.scene {
+  min-width: 0;
+  animation: fade 0.9s;
+}
+
+.scene svg {
+  width: 100%;
+  max-height: min(44rem, 84dvh);
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.scene-slab {
+  fill: color-mix(in srgb, var(--art-3) 40%, var(--surface));
+}
+
+.scene-ground {
+  fill: var(--surface);
+}
+
+.scene-park {
+  fill: color-mix(in srgb, var(--art-3) 45%, var(--surface));
+}
+
+.scene-street {
+  fill: none;
+  stroke: var(--sunken);
+  stroke-width: 5;
+}
+
+.scene-sheet {
+  fill: color-mix(in srgb, var(--surface) 38%, transparent);
+  stroke: var(--line-strong);
+  stroke-width: 0.35;
+}
+
+.scene-sheet.is-missing {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.6;
+  stroke-dasharray: 3 2.6;
+}
+
+.scene-guide {
+  stroke: var(--line-strong);
+  stroke-width: 0.3;
+  stroke-dasharray: 1.2 1.4;
+}
+
+.scene-area {
+  stroke: var(--surface);
+  stroke-width: 0.9;
+}
+
+.scene-area:nth-child(3n + 1) {
+  fill: var(--art-1);
+}
+
+.scene-area:nth-child(3n + 2) {
+  fill: var(--art-2);
+}
+
+.scene-area:nth-child(3n) {
+  fill: var(--art-3);
+}
+
+.scene-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.scene-line.is-second {
+  stroke: var(--art-1);
+}
+
+.scene-train {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 0.9;
+}
+
+.scene-pin path {
+  fill: var(--accent);
+}
+
+.scene-pin circle {
+  fill: var(--surface);
+}
+
+.scene-pulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.6;
+}
+
+.scene-tag rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 0.3;
+}
+
+.scene-tag text {
+  fill: var(--ink-2);
+  font: 500 3.5px var(--font);
+  text-anchor: middle;
+}
+
+.scene-tag.is-map rect {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.scene-tag.is-map text {
+  fill: var(--on-accent);
+}
+
+@media (max-width: 960px) {
+  .auth {
+    grid-template-columns: minmax(0, 30rem);
+    justify-content: center;
+    width: calc(100% - 2rem);
+  }
+
+  .scene {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 1.75rem 1.35rem;
+    border-radius: var(--r-lg);
+  }
+}

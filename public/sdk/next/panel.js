@@ -62,7 +62,7 @@ export class LayerPanel {
 
   collapse(collapsed = !this.node.classList.contains('is-collapsed')) {
     this.node.classList.toggle('is-collapsed', collapsed)
-    this.toggle.textContent = collapsed ? 'Show' : 'Hide'
+    this.toggle.setAttribute('aria-label', collapsed ? 'Show layers' : 'Hide layers')
     this.toggle.setAttribute('aria-expanded', String(!collapsed))
   }
 
@@ -112,6 +112,7 @@ export class LayerPanel {
         { class: 'layer-row-head' },
         h('input', {
           type: 'checkbox',
+          role: 'switch',
           checked: Boolean(layer.visible),
           'data-control': `${layer.id}:visible`,
           onchange: (event) => change({ visible: event.target.checked }),
@@ -133,7 +134,12 @@ export class LayerPanel {
   opacity(layer, change) {
     // While no opacity is set, GeoLayers sends what the layer is drawn at as effective_opacity.
     const value = layer.opacity ?? layer.effective_opacity ?? 1
-    const percent = h('span', { class: 'layer-row-pct' }, `${Math.round(value * 100)}%`)
+    const percent = h('span', { class: 'layer-row-pct' })
+    const showPercent = () => {
+      const text = `${Math.round(slider.value * 100)}%`
+      percent.textContent = text
+      slider.style.setProperty('--pct', text)
+    }
     const slider = h('input', {
       type: 'range',
       min: 0,
@@ -144,7 +150,7 @@ export class LayerPanel {
       'data-control': `${layer.id}:opacity`,
       oninput: () => {
         this.dragging = true
-        percent.textContent = `${Math.round(slider.value * 100)}%`
+        showPercent()
       },
       // Once per drag or key press, not for every step on the way.
       onchange: () => {
@@ -155,6 +161,7 @@ export class LayerPanel {
       onpointerup: () => setTimeout(() => this.endDrag()),
       onpointercancel: () => setTimeout(() => this.endDrag()),
     })
+    showPercent()
     return h('div', { class: 'layer-row-opacity' }, slider, percent)
   }
 }

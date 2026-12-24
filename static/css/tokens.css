@@ -1,0 +1,193 @@
+/*
+ * Design tokens. Every colour in the app comes from here.
+ * html[data-theme] picks a palette, html[data-mode] is light or dark (see js/theme.js).
+ * A theme only sets its palette; everything else is derived. The theme menu puts data-theme on its previews too.
+ */
+
+:root {
+  --font: "Readex Pro", ui-sans-serif, system-ui, "Segoe UI", Tahoma, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Shape */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Layout */
+  --bar-gap: 12px;
+  --bar-h: 60px;
+  --page-w: 1180px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: linear(0, 0.36 9%, 0.74 19%, 1.02 32%, 1.055 41%, 1.02 57%, 0.997 73%, 1);
+
+  /* Derived */
+  --accent-soft: color-mix(in srgb, var(--art-2) 16%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  --ring: color-mix(in srgb, var(--accent) 16%, transparent);
+  --hover: color-mix(in srgb, var(--accent) 6%, transparent);
+  --bad-soft: color-mix(in srgb, var(--bad) 9%, var(--surface));
+  --ok-soft: color-mix(in srgb, var(--ok) 11%, var(--surface));
+  --warn-soft: color-mix(in srgb, var(--warn) 11%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 86%, transparent);
+  --blur: saturate(1.6) blur(18px);
+  --shadow-1: 0 1px 2px rgb(var(--shade) / 0.04), 0 6px 20px rgb(var(--shade) / 0.05);
+  --shadow-2: 0 1px 2px rgb(var(--shade) / 0.06), 0 10px 30px rgb(var(--shade) / 0.12);
+  --shadow-3: 0 2px 8px rgb(var(--shade) / 0.06), 0 30px 70px rgb(var(--shade) / 0.22);
+}
+
+/* GeoTrak: the brand's dark blue, exactly #0f2d53 */
+:root,
+[data-theme="geotrak"] {
+  --shade: 15 45 83;
+  --canvas: #f3f7fb;
+  --surface: #ffffff;
+  --subtle: #f5f8fc;
+  --sunken: #eaf0f7;
+  --line: #dde5ef;
+  --line-strong: #bccadb;
+  --ink: #0f2d53;
+  --ink-2: #34506f;
+  --muted: #566c87;
+  --accent: #0f2d53;
+  --accent-hover: #1c4274;
+  --on-accent: #ffffff;
+  --hero: #0f2d53;
+  --hero-line: #6f9bd1;
+  --art-1: #2f6fbf;
+  --art-2: #6ea3e0;
+  --art-3: #a9c7ea;
+}
+
+html[data-mode="light"] {
+  --bad: #bf2f38;
+  --bad-hover: #a0242c;
+  --on-bad: #ffffff;
+  --ok: #0c7a55;
+  --warn: #935309;
+  --scrim: rgb(var(--shade) / 0.34);
+  color-scheme: light;
+}
+
+[data-theme="indigo"] {
+  --shade: 34 30 96;
+  --canvas: #f6f6fd;
+  --surface: #ffffff;
+  --subtle: #f8f8fe;
+  --sunken: #ecebfb;
+  --line: #e2e1f3;
+  --line-strong: #c4c2e4;
+  --ink: #1e1b4b;
+  --ink-2: #45427a;
+  --muted: #66638f;
+  --accent: #4f46e5;
+  --accent-hover: #4038c7;
+  --on-accent: #ffffff;
+  --hero: #312a99;
+  --hero-line: #a5a0ff;
+  --art-1: #5b52ea;
+  --art-2: #938dfa;
+  --art-3: #c5c1fd;
+}
+
+[data-theme="emerald"] {
+  --shade: 8 60 46;
+  --canvas: #f2f8f5;
+  --surface: #ffffff;
+  --subtle: #f5faf7;
+  --sunken: #e5f1eb;
+  --line: #d9e8e0;
+  --line-strong: #b4cec1;
+  --ink: #0c3a2c;
+  --ink-2: #335c4d;
+  --muted: #54705f;
+  --accent: #0b7a57;
+  --accent-hover: #086347;
+  --on-accent: #ffffff;
+  --hero: #0a4a37;
+  --hero-line: #6fd3ab;
+  --art-1: #17936b;
+  --art-2: #5cc39c;
+  --art-3: #a8dfc8;
+}
+
+[data-theme="sunset"] {
+  --shade: 92 40 18;
+  --canvas: #fcf7f3;
+  --surface: #ffffff;
+  --subtle: #fdf9f6;
+  --sunken: #f8ece3;
+  --line: #f0e2d7;
+  --line-strong: #dcc3b1;
+  --ink: #47200f;
+  --ink-2: #6d4430;
+  --muted: #84604c;
+  --accent: #c2410c;
+  --accent-hover: #a13509;
+  --on-accent: #ffffff;
+  --hero: #7c2d12;
+  --hero-line: #fdba8c;
+  --art-1: #de6428;
+  --art-2: #f3975f;
+  --art-3: #fbcbaa;
+}
+
+html[data-mode="dark"] {
+  --bad: #ff8a8f;
+  --bad-hover: #ffa5a9;
+  --on-bad: #3a0b0e;
+  --ok: #5fd6a5;
+  --warn: #f2bd6b;
+  --scrim: rgb(2 6 14 / 0.62);
+  --shade: 0 0 0;
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  --hover: color-mix(in srgb, var(--accent) 9%, transparent);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24), 0 6px 20px rgb(0 0 0 / 0.16);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.38);
+  --shadow-3: 0 2px 8px rgb(0 0 0 / 0.3), 0 30px 70px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+/* Midnight: the brand's dark blue at night */
+[data-theme="midnight"] {
+  --canvas: #081525;
+  --surface: #0f2136;
+  --subtle: #132841;
+  --sunken: #1a3352;
+  --line: #203956;
+  --line-strong: #3a587c;
+  --ink: #eaf2fc;
+  --ink-2: #bccfe6;
+  --muted: #91a9c5;
+  --accent: #8fbcf5;
+  --accent-hover: #aecffa;
+  --on-accent: #08203c;
+  --hero: #14365f;
+  --hero-line: #8fbcf5;
+  --art-1: #5b9ae8;
+  --art-2: #3f74b8;
+  --art-3: #2b5488;
+}
+
+[data-theme="carbon"] {
+  --canvas: #0d1011;
+  --surface: #161a1c;
+  --subtle: #1b2022;
+  --sunken: #252b2e;
+  --line: #2a3134;
+  --line-strong: #465054;
+  --ink: #eef2f2;
+  --ink-2: #c1cacb;
+  --muted: #94a0a2;
+  --accent: #4fd8c4;
+  --accent-hover: #7be6d6;
+  --on-accent: #04302a;
+  --hero: #12403a;
+  --hero-line: #4fd8c4;
+  --art-1: #35bba8;
+  --art-2: #26887b;
+  --art-3: #1d5f57;
+}

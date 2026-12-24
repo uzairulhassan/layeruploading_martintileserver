@@ -15,7 +15,7 @@
   function iconImg(iconId, color, alt) {
     if (!iconId) return "";
     const src = escapeHtml(global.GeoLayersShared.legendIconDataUrl(iconId, color));
-    return `<img class="map-legend-swatch map-legend-swatch-icon" src="${src}" alt="${escapeHtml(alt || "icon")}" width="16" height="16">`;
+    return `<img class="swatch is-icon" src="${src}" alt="${escapeHtml(alt || "icon")}" width="16" height="16">`;
   }
 
   function swatchHtml(item) {
@@ -26,21 +26,18 @@
       return iconImg(item.icon, item.color, item.label);
     }
     if (kind === "line") {
-      return `<span class="map-legend-swatch map-legend-swatch-line" style="--swatch:${color}" aria-hidden="true"></span>`;
+      return `<span class="swatch is-line" style="--swatch:${color}" aria-hidden="true"></span>`;
     }
     if (kind === "circle") {
-      return `<span class="map-legend-swatch map-legend-swatch-circle" style="background:${color}" aria-hidden="true"></span>`;
+      return `<span class="swatch is-circle" style="background:${color}" aria-hidden="true"></span>`;
     }
-    return `<span class="map-legend-swatch" style="background:${color}" aria-hidden="true"></span>`;
+    return `<span class="swatch" style="background:${color}" aria-hidden="true"></span>`;
   }
 
   function itemRowsHtml(items) {
     return (items || [])
       .map(
-        (item) => `<li class="map-legend-item">
-          ${swatchHtml(item)}
-          <span class="map-legend-item-label">${escapeHtml(item.label)}</span>
-        </li>`,
+        (item) => `<li>${swatchHtml(item)}<span>${escapeHtml(item.label)}</span></li>`,
       )
       .join("");
   }
@@ -49,49 +46,32 @@
     if (!group?.items?.length) return "";
     const caption = group.caption || (group.field ? `By ${group.field}` : "");
     const captionHtml = caption
-      ? `<p class="map-legend-field">${escapeHtml(caption)}</p>`
+      ? `<p>${escapeHtml(caption)}</p>`
       : "";
-    return `${captionHtml}<ul class="map-legend-list">${itemRowsHtml(group.items)}</ul>`;
+    return `${captionHtml}<ul>${itemRowsHtml(group.items)}</ul>`;
   }
 
   function sectionHtml(section) {
     const titleHtml = section.title
-      ? `<h4 class="map-legend-section-title">${escapeHtml(section.title)}</h4>`
+      ? `<h4>${escapeHtml(section.title)}</h4>`
       : "";
     if (Array.isArray(section.sections) && section.sections.length) {
-      const groups = section.sections
-        .map((sub) => `<div class="map-legend-group">${groupHtml(sub)}</div>`)
-        .join("");
-      return `<section class="map-legend-section">${titleHtml}${groups}</section>`;
+      const groups = section.sections.map(groupHtml).join("");
+      return `<section>${titleHtml}${groups}</section>`;
     }
-    return `<section class="map-legend-section">${titleHtml}${groupHtml(section)}</section>`;
+    return `<section>${titleHtml}${groupHtml(section)}</section>`;
   }
 
   function renderMapLegend(container, sections, { collapsed = false } = {}) {
-    if (!container) return;
-    if (!sections || !sections.length) {
-      container.innerHTML = "";
-      container.hidden = true;
-      container.classList.add("is-empty");
-      return;
-    }
-    container.hidden = false;
-    container.classList.remove("is-empty");
-    container.classList.toggle("is-collapsed", !!collapsed);
-    container.innerHTML = `
-      <div class="map-legend-card">
-        <div class="map-legend-head">
-          <h3 class="map-legend-title">Legend</h3>
-          <button type="button" class="map-legend-toggle" aria-expanded="${collapsed ? "false" : "true"}" title="Toggle legend">
-            ${collapsed ? "Show" : "Hide"}
-          </button>
-        </div>
-        <div class="map-legend-body">${sections.map(sectionHtml).join("")}</div>
-      </div>`;
-    container.querySelector(".map-legend-toggle")?.addEventListener("click", () => {
-      renderMapLegend(container, sections, {
-        collapsed: !container.classList.contains("is-collapsed"),
-      });
+    container.hidden = !sections.length;
+    container.classList.toggle("is-collapsed", collapsed);
+    container.innerHTML = sections.length
+      ? `<button type="button" class="legend-toggle" aria-expanded="${!collapsed}">Legend${UI.icon("chevron-down")}</button>
+        <div class="legend-body"><div>${sections.map(sectionHtml).join("")}</div></div>`
+      : "";
+    container.querySelector(".legend-toggle")?.addEventListener("click", (event) => {
+      const nowCollapsed = container.classList.toggle("is-collapsed");
+      event.currentTarget.setAttribute("aria-expanded", String(!nowCollapsed));
     });
   }
 

@@ -1,13 +1,8 @@
+/** Maps page: map cards, new map, delete and sharing. */
+
 let CURRENT_MAPS = [];
 let MAP_FILTER = "all";
 let MAP_SEARCH = "";
-
-const MAP_ICONS = {
-  map: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5 9 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 4.5v13M15 6.5v13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  open: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 5h5v5" stroke="currentColor" stroke-width="1.7"/><path d="M10 14 19 5" stroke="currentColor" stroke-width="1.7"/><path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" stroke="currentColor" stroke-width="1.7"/></svg>',
-  share: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="12" r="2.4" stroke="currentColor" stroke-width="1.7"/><circle cx="18" cy="19" r="2.4" stroke="currentColor" stroke-width="1.7"/><path d="M8.4 13.2l7.2 4.1M15.6 6.7l-7.2 4.1" stroke="currentColor" stroke-width="1.7"/></svg>',
-  delete: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14" stroke="currentColor" stroke-width="1.7"/><path d="M9 7V5h6v2" stroke="currentColor" stroke-width="1.7"/><path d="M8 7l1 12h6l1-12" stroke="currentColor" stroke-width="1.7"/></svg>',
-};
 
 function findMap(id) {
   return CURRENT_MAPS.find((m) => String(m.id) === String(id));
@@ -43,80 +38,47 @@ function filteredMaps() {
   return maps;
 }
 
-function ownerLabel(map) {
-  if (map.my_permission === "owner") return "You";
-  return map.owner_detail ? map.owner_detail.display_name : "";
+function emptyMapsHtml() {
+  if (MAP_SEARCH.trim()) return { icon: "search", title: "No matching maps", body: "Try another search." };
+  if (MAP_FILTER === "shared") return { icon: "users", title: "No shared maps", body: "Maps others share with you show up here." };
+  if (MAP_FILTER === "owned") return { icon: "map", title: "No maps of your own yet", body: "Create a map to get started." };
+  return { icon: "map", title: "No maps yet", body: "Create a map to bring your layers together." };
 }
 
-function emptyStateMessage() {
-  if (MAP_FILTER === "owned") {
-    return { title: "No maps of your own yet", body: "Create a map to get started." };
-  }
-  if (MAP_FILTER === "shared") {
-    return { title: "No shared maps", body: "Maps others share with you show up here." };
-  }
-  return { title: "No maps yet", body: "Create a map to bring your layers together." };
-}
-
-function actionButton(action, id, label, danger = false) {
+function mapCardHtml(map) {
+  const esc = Auth.escapeHtml;
+  const isOwner = map.my_permission === "owner";
+  const count = map.map_layers.length;
+  const owner = isOwner || !map.owner_detail ? "" : `, by ${esc(map.owner_detail.display_name)}`;
+  const action = (name, icon, label, extra = "") =>
+    `<button type="button" class="icon-btn${extra}" data-action="${name}" data-id="${map.id}" aria-label="${label} ${esc(map.name)}" title="${label}">${UI.icon(icon)}</button>`;
   return `
-    <button
-      type="button"
-      class="action-btn${danger ? " is-danger" : " is-accent"}"
-      data-action="${action}"
-      data-id="${id}"
-      title="${label}"
-      aria-label="${label}"
-    >
-      ${MAP_ICONS[action] || ""}
-      <span>${label}</span>
-    </button>
-  `;
-}
-
-function actionLink(href, icon, label) {
-  return `
-    <a class="action-btn is-accent" href="${href}" title="${label}" aria-label="${label}">
-      ${MAP_ICONS[icon] || ""}
-      <span>${label}</span>
-    </a>
-  `;
+    <article class="card map-card">
+      <div class="map-art">${UI.mapStack(Auth.mapLayers(map))}</div>
+      <div class="map-body">
+        <h2 class="truncate"><a href="/maps/${map.id}/" title="${esc(map.name)}">${esc(map.name)}</a></h2>
+        <p class="map-meta">${count} ${count === 1 ? "layer" : "layers"}${owner}</p>
+      </div>
+      <div class="map-foot">
+        <span class="badge has-dot" data-perm="${esc(map.my_permission || "")}">${esc(Auth.accessLabel(map.my_permission))}</span>
+        ${isOwner ? `<div class="map-foot-actions">${action("share", "share", "Share")}${action("delete", "trash", "Delete", " is-danger")}</div>` : ""}
+      </div>
+    </article>`;
 }
 
 function renderMaps() {
-  const tbody = document.getElementById("maps-tbody");
+  const grid = document.getElementById("maps-grid");
   const maps = filteredMaps();
-  if (!maps.length) {
-    const empty = emptyStateMessage();
-    const title = MAP_SEARCH.trim() ? "No matching maps" : empty.title;
-    const body = MAP_SEARCH.trim() ? "Try another search." : empty.body;
-    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><strong>${title}</strong>${body}</div></td></tr>`;
-    return;
+  if (maps.length) {
+    grid.innerHTML = maps.map(mapCardHtml).join("");
+  } else {
+    const empty = emptyMapsHtml();
+    const canCreate = !MAP_SEARCH.trim() && MAP_FILTER !== "shared";
+    grid.innerHTML = `<div class="card empty"><span class="icon-tile">${UI.icon(empty.icon)}</span><strong>${empty.title}</strong><span>${empty.body}</span>${canCreate ? `<button type="button" class="btn btn-primary" data-new-map>${UI.icon("plus")}New map</button>` : ""}</div>`;
   }
-  tbody.innerHTML = maps.map((map) => `
-    <tr>
-      <td data-label="Name">
-        <a class="cell-entity cell-entity-link" href="/maps/${map.id}/">
-          <span class="cell-icon tone-blue" aria-hidden="true">${MAP_ICONS.map}</span>
-          <span class="cell-entity-name">${Auth.escapeHtml(map.name)}</span>
-        </a>
-      </td>
-      <td data-label="Layers"><span class="cell-count">${map.map_layers.length}</span></td>
-      <td data-label="Owner">${Auth.escapeHtml(ownerLabel(map))}</td>
-      <td data-label="Access"><span class="badge badge-access" data-perm="${Auth.escapeHtml(map.my_permission || "")}">${Auth.escapeHtml(Auth.accessLabel(map.my_permission))}</span></td>
-      <td class="table-actions" data-label="Actions">
-        <div class="action-btn-row">
-          ${actionLink(`/maps/${map.id}/`, "open", "Open")}
-          ${map.my_permission === "owner" ? `
-            ${actionButton("share", map.id, "Share")}
-            ${actionButton("delete", map.id, "Delete", true)}
-          ` : ""}
-        </div>
-      </td>
-    </tr>
-  `).join("");
 
-  tbody.querySelectorAll("button[data-action]").forEach((btn) => {
+  grid.querySelector("[data-new-map]")?.addEventListener("click", openCreateMapModal);
+  grid.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const map = findMap(btn.dataset.id);
       if (btn.dataset.action === "share") openShareModal(map);
@@ -131,7 +93,7 @@ document.querySelectorAll("[data-map-filter]").forEach((btn) => {
     document.querySelectorAll("[data-map-filter]").forEach((item) => {
       const active = item === btn;
       item.classList.toggle("is-active", active);
-      item.setAttribute("aria-selected", active ? "true" : "false");
+      item.setAttribute("aria-pressed", String(active));
     });
     renderMaps();
   });
@@ -211,7 +173,6 @@ ShareUi.bindModal({
 function openCreateMapModal() {
   document.getElementById("create-map-form").reset();
   Auth.openModal("create-map-modal");
-  setTimeout(() => document.getElementById("new-map-name").focus(), 50);
 }
 
 document.getElementById("open-create-map-modal").addEventListener("click", openCreateMapModal);

@@ -1,0 +1,19 @@
+<div class="menu-anchor">
+  <button type="button" id="profile-menu-btn" class="user-btn" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" aria-label="Account menu">
+    <span class="avatar" id="header-avatar" aria-hidden="true">{% if user.avatar %}<img src="{{ user.avatar.url }}" alt="">{% else %}{{ USER_INITIALS }}{% endif %}</span>
+    <span class="user-btn-name" data-user-name>{{ user.username }}</span>
+    <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+  </button>
+  <div id="profile-menu" class="popover user-menu hidden" role="menu">
+    <div class="user-menu-head">
+      <strong data-user-name>{{ user.username }}</strong>
+      <span data-user-email{% if not user.email %} hidden{% endif %}>{{ user.email }}</span>
+    </div>
+    <a href="{% url 'core:account' %}" class="menu-item" role="menuitem"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
+    <a href="{% url 'core:security' %}" class="menu-item" role="menuitem"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Security</a>
+    {% if user.is_staff %}
+    <a href="{% url 'admin:index' %}" class="menu-item" role="menuitem"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Admin</a>
+    {% endif %}
+    <button type="button" id="logout-btn" class="menu-item is-danger" role="menuitem"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>Sign out</button>
+  </div>
+</div>

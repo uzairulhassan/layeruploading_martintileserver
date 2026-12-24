@@ -7,17 +7,20 @@
     <title>GeoLayers map test page</title>
     <link rel="stylesheet" href="../vendor/maplibre-gl-5.24.2/maplibre-gl.css">
     <style>
-      body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; color: #0f2d53; }
-      #form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #c5d4e4; }
-      #form label { display: grid; gap: 4px; font-weight: 600; font-size: 12px; }
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #f1f5fa; font: 14px/1.4 system-ui, sans-serif; color: #0f2d53; }
+      #form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgb(15 45 83 / .05), 0 8px 24px rgb(15 45 83 / .06); }
+      #form label { display: grid; gap: 5px; font-weight: 500; font-size: 12px; }
       #form label.grow { flex: 1 1 280px; }
-      #form input, #form select, #form button { font: inherit; padding: 7px 9px; border: 1px solid #c5d4e4; border-radius: 6px; background: #fff; color: inherit; }
-      #form button { background: #0f2d53; color: #fff; cursor: pointer; }
-      main { flex: 1; min-height: 0; display: flex; }
-      #map { flex: 1; min-width: 0; position: relative; }
-      #outside { width: 300px; overflow: auto; padding: 12px; border-left: 1px solid #c5d4e4; }
+      #form input, #form select, #form button { height: 40px; padding: 0 12px; border: 1px solid #cbd7e5; border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+      #form :is(input, select):focus { border-color: #0f2d53; outline: 0; box-shadow: 0 0 0 4px rgb(15 45 83 / .1); }
+      #form button { padding: 0 24px; border-color: #0f2d53; border-radius: 99px; background: #0f2d53; color: #fff; cursor: pointer; transition: background .2s; }
+      #form button:hover { background: #1b4377; }
+      main { flex: 1; min-height: 0; display: flex; gap: 12px; }
+      #map { flex: 1; min-width: 0; position: relative; border-radius: 20px; background: #e4ecf5; overflow: hidden; }
+      #outside { width: 320px; overflow: auto; }
       #outside:empty { display: none; }
-      #log { margin: 0; padding: 6px 16px; border-top: 1px solid #c5d4e4; font-size: 12px; min-height: 1.4em; }
+      #log { margin: 0; padding: 0 8px; color: #5a6f8c; font-size: 12px; min-height: 1.4em; }
     </style>
   </head>
   <body>

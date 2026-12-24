@@ -1,0 +1,11 @@
+{# Shared by sign up and first setup; static/js/register_form.js drives both. #}
+<div class="field">
+  <label for="username">Username</label>
+  <input class="input" type="text" id="username" name="username" required autofocus autocomplete="username" maxlength="150" placeholder="Choose a username">
+  <div id="username-status" class="field-hint" aria-live="polite"></div>
+</div>
+<div class="field">
+  <label for="email">Email</label>
+  <input class="input" type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.com">
+</div>
+{% include "includes/new_password_fields.html" with id="password" label="Password" confirm_id="password_confirm" confirm_label="Confirm password" %}

@@ -12,14 +12,6 @@ window.ShareUi = (function () {
   let revealedKeys = {}; // link id -> edit key, for this dialog session only
   let confirmAction = null;
 
-  const icons = {
-    copy: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.5" y="8.5" width="10" height="12" rx="1.5" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 8.5V6.2A1.7 1.7 0 0 0 13.8 4.5H6.2A1.7 1.7 0 0 0 4.5 6.2v7.6A1.7 1.7 0 0 0 6.2 15.5H8.5" stroke="currentColor" stroke-width="1.7"/></svg>`,
-    trash: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7.5h14M10 7.5V5.8A1.3 1.3 0 0 1 11.3 4.5h1.4A1.3 1.3 0 0 1 14 5.8V7.5M8.5 7.5v11.2A1.3 1.3 0 0 0 9.8 20h4.4a1.3 1.3 0 0 0 1.3-1.3V7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    key: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="8" cy="14" r="3.6" stroke="currentColor" stroke-width="1.7"/><path d="M10.6 11.4 19 3M15.5 6.5l2.5 2.5M13.5 8.5l2 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
-    users: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.1" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 18.2c.7-2.7 2.8-4.2 5.2-4.2s4.5 1.5 5.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16.5" cy="9" r="2.4" stroke="currentColor" stroke-width="1.6"/><path d="M15.2 14.2c1.7.2 3.2 1.2 3.9 3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M18.2 5.2v3.2M16.6 6.8h3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-    link: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10.2 13.8a4.2 4.2 0 0 1 0-5.9l2.1-2.1a4.2 4.2 0 0 1 5.9 5.9l-1 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13.8 10.2a4.2 4.2 0 0 1 0 5.9l-2.1 2.1a4.2 4.2 0 1 1-5.9-5.9l1-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  };
-
   function setCount(id, count) {
     const el = document.getElementById(id);
     if (el) el.textContent = String(count || 0);
@@ -27,41 +19,17 @@ window.ShareUi = (function () {
 
   function setGenerateBusy(busy) {
     const btn = document.getElementById("external-create-btn");
-    const panel = document.getElementById("external-create-panel");
-    const label = btn?.querySelector(".share-generate-label");
-    if (!btn) return;
     btn.disabled = !!busy;
-    btn.classList.toggle("is-generating", !!busy);
-    panel?.classList.toggle("is-generating", !!busy);
-    if (label) label.textContent = busy ? "Creating…" : "Create link";
+    btn.textContent = busy ? "Creating…" : "Create link";
   }
 
   function setTab(tab) {
-    const peopleTab = document.getElementById("share-tab-people");
-    const externalTab = document.getElementById("share-tab-external");
-    const peoplePanel = document.getElementById("share-panel-people");
-    const externalPanel = document.getElementById("share-panel-external");
-    if (!peopleTab || !externalTab || !peoplePanel || !externalPanel) return;
-
-    const isExternal = tab === "external";
-    peopleTab.classList.toggle("is-active", !isExternal);
-    externalTab.classList.toggle("is-active", isExternal);
-    peopleTab.setAttribute("aria-selected", String(!isExternal));
-    externalTab.setAttribute("aria-selected", String(isExternal));
-    peoplePanel.classList.toggle("is-active", !isExternal);
-    externalPanel.classList.toggle("is-active", isExternal);
-
-    if (isExternal) {
-      peoplePanel.hidden = true;
-      externalPanel.hidden = false;
-      externalPanel.classList.add("is-entering");
-      window.setTimeout(() => externalPanel.classList.remove("is-entering"), 280);
-    } else {
-      externalPanel.hidden = true;
-      peoplePanel.hidden = false;
-      peoplePanel.classList.add("is-entering");
-      window.setTimeout(() => peoplePanel.classList.remove("is-entering"), 280);
-    }
+    document.querySelectorAll("[data-share-tab]").forEach((btn) => {
+      const active = btn.dataset.shareTab === tab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+      document.getElementById(btn.getAttribute("aria-controls")).hidden = !active;
+    });
   }
 
   function getLinkType() {
@@ -74,8 +42,8 @@ window.ShareUi = (function () {
     const expiryWrap = document.getElementById("external-expiry-wrap");
     const expiryInput = document.getElementById("external-expiry");
     const permanentHint = document.getElementById("external-permanent-hint");
-    expiryWrap?.classList.toggle("is-hidden", isPermanent);
-    permanentHint?.classList.toggle("is-hidden", !isPermanent);
+    expiryWrap?.classList.toggle("hidden", isPermanent);
+    permanentHint?.classList.toggle("hidden", !isPermanent);
     if (expiryInput) {
       expiryInput.required = !isPermanent;
       expiryInput.disabled = isPermanent;
@@ -123,24 +91,25 @@ window.ShareUi = (function () {
     return Boolean(link?.is_expired || link?.is_blocked);
   }
 
-  function formatExpiryLabel(link) {
-    if (link.never_expires || !link.expires_at) {
-      return `<span class="external-pill external-pill-live"><span class="external-pill-dot" aria-hidden="true"></span>Never expires</span>`;
-    }
-    if (link.is_expired) {
-      return `<span class="external-pill external-pill-expired"><span class="external-pill-dot" aria-hidden="true"></span>Expired ${Auth.formatAppDate(link.expires_at)}</span>`;
-    }
-    return `<span class="external-pill"><span class="external-pill-dot" aria-hidden="true"></span>Expires ${Auth.formatAppDate(link.expires_at)}</span>`;
+  const badge = (text, tone = "") => `<span class="badge has-dot${tone && ` is-${tone}`}">${text}</span>`;
+
+  function expiryBadge(link) {
+    if (link.never_expires || !link.expires_at) return badge("Never expires", "ok");
+    const date = Auth.formatAppDate(link.expires_at);
+    return link.is_expired ? badge(`Expired ${date}`, "bad") : badge(`Expires ${date}`);
   }
 
-  function emptyState(iconHtml, message) {
+  function emptyState(icon, message) {
+    return `<li class="empty is-compact"><span class="icon-tile">${UI.icon(icon)}</span>${message}</li>`;
+  }
+
+  /** A read-only value with a copy button. ``attributes`` go on the button. */
+  function copyField(label, value, attributes) {
     return `
-      <li class="share-empty">
-        <div class="share-empty-state">
-          <span class="share-empty-icon">${iconHtml}</span>
-          <span>${message}</span>
-        </div>
-      </li>`;
+      <div class="copy-field">
+        <input class="input" type="text" readonly value="${value}" aria-label="${label}">
+        <button type="button" class="btn btn-primary btn-sm" ${attributes}>${UI.icon("copy")}<span>Copy</span></button>
+      </div>`;
   }
 
   function editKeyHtml(link) {
@@ -148,76 +117,48 @@ window.ShareUi = (function () {
     if (revealed) {
       const key = Auth.escapeHtml(revealed);
       return `
-      <div class="external-field external-key is-revealed">
-        <span class="external-field-label">Edit key: copy it now, it won't be shown again</span>
-        <div class="external-url-tray">
-          <input class="external-input" type="text" readonly value="${key}" aria-label="Edit key">
-          <button type="button" class="btn btn-sm btn-primary external-action-btn" data-copy-key="${key}">${icons.copy}<span>Copy</span></button>
-        </div>
-        <p class="share-field-hint">Give this key to the app together with the link. Anyone holding it can change what the link shows.</p>
+      <div class="link-key is-revealed">
+        <strong>Edit key: copy it now, it won't be shown again</strong>
+        ${copyField("Edit key", key, `data-copy-key="${key}"`)}
+        <p class="field-hint">Give this key to the app together with the link. Anyone holding it can change what the link shows.</p>
       </div>`;
     }
-    if (link.editable) {
-      return `
-      <div class="external-key-row">
-        <span class="external-key-copy">${icons.key}<span>Edit key <code>${Auth.escapeHtml(link.edit_key_hint)}…</code></span></span>
-        <span class="external-key-actions">
-          <button type="button" class="btn btn-sm" data-key-action="replace" data-link-id="${link.id}">Replace key</button>
-          <button type="button" class="btn btn-sm" data-key-action="remove" data-link-id="${link.id}">Remove key</button>
-        </span>
-      </div>`;
-    }
+    const button = (action, label) =>
+      `<button type="button" class="btn btn-sm" data-key-action="${action}" data-link-id="${link.id}">${label}</button>`;
     return `
-      <div class="external-key-row">
-        <span class="external-key-copy muted">${icons.key}<span>View only. Apps can't save changes.</span></span>
-        <span class="external-key-actions">
-          <button type="button" class="btn btn-sm" data-key-action="issue" data-link-id="${link.id}">Allow changes</button>
-        </span>
+      <div class="link-key">
+        <span class="link-key-copy">${UI.icon("key")}<span>${link.editable
+          ? `Edit key <code>${Auth.escapeHtml(link.edit_key_hint)}…</code>`
+          : "View only. Apps can't save changes."}</span></span>
+        ${link.editable ? button("replace", "Replace key") + button("remove", "Remove key") : button("issue", "Allow changes")}
       </div>`;
   }
 
-  function linkCardHtml(link, { highlightId = null, stats = [] } = {}) {
+  function linkCardHtml(link) {
     const inactive = isInactive(link);
-    const isNew = highlightId && String(link.id) === String(highlightId);
-    const shareUrl = Auth.escapeHtml(link.url);
-    const copyDisabled = inactive
+    const isNew = newLinkId && String(link.id) === String(newLinkId);
+    const url = Auth.escapeHtml(link.url);
+    const copyAttributes = inactive
       ? `disabled title="${link.is_blocked ? "Blocked links can't be copied" : "Expired links can't be copied"}"`
-      : `data-copy-link="${shareUrl}"`;
-    const statsHtml = stats.length
-      ? `<div class="external-stats" aria-label="Usage">${stats.map((stat) => `
-          <div class="external-stat">
-            <span class="external-stat-label">${Auth.escapeHtml(stat.label)}</span>
-            <span class="external-stat-value">${stat.value}</span>
-          </div>`).join("")}
-        </div>`
-      : "";
-    const title = link.label
-      ? `<p class="external-link-name">${Auth.escapeHtml(link.label)}</p>`
-      : "";
-
+      : `data-copy-link="${url}"`;
+    const stats = usageStats(link)
+      .map((stat) => `<div><dt>${stat.label}</dt><dd>${Auth.escapeHtml(stat.value)}</dd></div>`)
+      .join("");
     return `
-    <li class="external-link-card${inactive ? " is-inactive" : ""}${isNew ? " is-new" : ""}">
-      <div class="external-link-top">
-        <div class="external-link-badges">
-          ${formatExpiryLabel(link)}
-          ${link.is_blocked ? `<span class="external-pill external-pill-blocked"><span class="external-pill-dot" aria-hidden="true"></span>Blocked</span>` : ""}
-          ${link.editable ? `<span class="external-pill">${icons.key}Can save changes</span>` : ""}
-          ${isNew ? `<span class="external-pill external-pill-live"><span class="external-pill-dot" aria-hidden="true"></span>Just created</span>` : ""}
-        </div>
-        <div class="external-link-actions">
-          <button type="button" class="btn btn-sm btn-danger external-action-btn" data-revoke-link="${link.id}">${icons.trash}<span>Revoke</span></button>
-        </div>
+    <li class="link-card${inactive ? " is-inactive" : ""}${isNew ? " is-new" : ""}">
+      <div class="link-card-head">
+        <strong class="truncate">${Auth.escapeHtml(link.label || "Untitled link")}</strong>
+        <button type="button" class="btn btn-sm btn-danger-soft" data-revoke-link="${link.id}">Revoke</button>
       </div>
-      ${title}
-      <div class="external-field">
-        <span class="external-field-label">Share link</span>
-        <div class="external-url-tray">
-          <input class="external-input" type="text" readonly value="${shareUrl}" aria-label="Share link">
-          <button type="button" class="btn btn-sm btn-primary external-action-btn" ${copyDisabled}>${icons.copy}<span>Copy</span></button>
-        </div>
+      <div class="link-card-badges">
+        ${expiryBadge(link)}
+        ${link.is_blocked ? badge("Blocked", "bad") : ""}
+        ${link.editable ? badge("Can save changes") : ""}
+        ${isNew ? badge("Just created", "ok") : ""}
       </div>
+      ${copyField("Share link", url, copyAttributes)}
       ${inactive ? "" : editKeyHtml(link)}
-      ${statsHtml}
+      <dl class="link-stats">${stats}</dl>
     </li>`;
   }
 
@@ -232,22 +173,21 @@ window.ShareUi = (function () {
   function renderLinks(listEl, links) {
     setCount("share-links-count", links.length);
     if (!links.length) {
-      listEl.innerHTML = emptyState(icons.link, "No links yet.");
+      listEl.innerHTML = emptyState("link", "No links yet.");
       return;
     }
 
     const active = links.filter((link) => !isInactive(link));
     const inactive = links.filter((link) => isInactive(link));
     const sections = [];
-    const card = (link) => linkCardHtml(link, { highlightId: newLinkId, stats: usageStats(link) });
 
     if (active.length) {
-      sections.push(`<li class="share-links-group-title" aria-hidden="true">Active</li>`);
-      sections.push(...active.map(card));
+      sections.push(`<li class="share-group" aria-hidden="true">Active</li>`);
+      sections.push(...active.map(linkCardHtml));
     }
     if (inactive.length) {
-      sections.push(`<li class="share-links-group-title" aria-hidden="true">Expired or blocked</li>`);
-      sections.push(...inactive.map(card));
+      sections.push(`<li class="share-group" aria-hidden="true">Expired or blocked</li>`);
+      sections.push(...inactive.map(linkCardHtml));
     }
     listEl.innerHTML = sections.join("");
 
@@ -275,7 +215,7 @@ window.ShareUi = (function () {
     }
     stats.push(
       { label: "Tile requests", value: requests },
-      { label: "Last used", value: Auth.escapeHtml(lastUsed) },
+      { label: "Last used", value: lastUsed },
     );
     return stats;
   }
@@ -334,9 +274,7 @@ window.ShareUi = (function () {
     clearTimeout(copyResetTimer);
     try {
       await copyText(text);
-      document.querySelectorAll("#external-links-list .is-copied").forEach((btn) => {
-        btn.classList.remove("is-copied");
-      });
+      document.querySelector("#external-links-list .is-copied")?.classList.remove("is-copied");
       button.classList.add("is-copied");
       copyResetTimer = window.setTimeout(() => {
         button.classList.remove("is-copied");
@@ -353,13 +291,13 @@ window.ShareUi = (function () {
     const rows = shares || [];
     setCount("share-people-count", rows.length);
     if (!rows.length) {
-      list.innerHTML = emptyState(icons.users, "Not shared with anyone yet.");
+      list.innerHTML = emptyState("users", "Not shared with anyone yet.");
       return;
     }
     list.innerHTML = rows.map((s) => Auth.renderSharePerson(s.shared_with_detail, {
       permission: s.permission,
-      actionHtml: `${s.allow_public_maps ? `<span class="external-pill" title="Their maps' share links may show this layer">In their links</span>` : ""}${canRemove
-        ? `<button type="button" class="btn btn-sm row-remove" data-remove-share="${s.shared_with_detail.id}">Remove</button>`
+      actionHtml: `${s.allow_public_maps ? `<span class="badge" title="Their maps' share links may show this layer">In their links</span>` : ""}${canRemove
+        ? `<button type="button" class="btn btn-sm btn-danger-soft" data-remove-share="${s.shared_with_detail.id}">Remove</button>`
         : ""}`,
     })).join("");
     list.querySelectorAll("[data-remove-share]").forEach((btn) => {
@@ -374,10 +312,10 @@ window.ShareUi = (function () {
   async function loadShareLinks() {
     const list = document.getElementById("external-links-list");
     if (!list || !current?.canManage) return;
-    list.innerHTML = `<li class="share-empty">Loading…</li>`;
+    list.innerHTML = `<li class="empty is-compact">Loading…</li>`;
     const res = await Auth.apiFetch(linksUrl());
     if (!res.ok) {
-      list.innerHTML = `<li class="share-empty">Couldn't load share links.</li>`;
+      list.innerHTML = `<li class="empty is-compact">Couldn't load share links.</li>`;
       return;
     }
     renderLinks(list, await res.json());
@@ -522,10 +460,10 @@ window.ShareUi = (function () {
         const results = data.results || data;
         if (!box) return;
         if (!results.length) {
-          box.innerHTML = `<p class="share-empty-inline muted">No one matches that name.</p>`;
+          box.innerHTML = `<p class="field-hint">No one matches that name.</p>`;
           return;
         }
-        box.innerHTML = `<div class="share-results-list">${results.map((u) => Auth.renderShareHit(u)).join("")}</div>`;
+        box.innerHTML = `${results.map(Auth.renderShareHit).join("")}`;
         box.querySelectorAll("[data-user-id]").forEach((row) => {
           row.addEventListener("click", () => {
             selectedUser = results.find((u) => String(u.id) === row.dataset.userId);

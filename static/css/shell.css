@@ -1,0 +1,352 @@
+/* The frame around every page: floating bar, dock, theme and account menus, page heading. */
+
+.page {
+  width: min(var(--page-w), 100% - 3rem);
+  margin: 0 auto;
+  padding: calc(var(--bar-gap) + var(--bar-h) + 2.25rem) 0 4rem;
+}
+
+.page > * {
+  animation: rise 0.5s var(--ease) backwards;
+}
+
+.page > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.page > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+/* --- Brand --- */
+
+.brand-logo {
+  display: block;
+  width: 5.75rem;
+  aspect-ratio: 1663 / 606; /* the artwork without the empty border in the file */
+  background: url("../images/geotrak-layers-logo-coloured.png") 62.6% 49.6% / 108.4% auto no-repeat;
+}
+
+html[data-mode="dark"] .brand-logo {
+  background-image: url("../images/geotrak-layers-logo-white.png");
+}
+
+/* --- Floating bar --- */
+
+.app-bar,
+.dock {
+  position: fixed;
+  top: var(--bar-gap);
+  z-index: 50;
+  height: var(--bar-h);
+}
+
+.app-bar {
+  right: var(--bar-gap);
+  left: var(--bar-gap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.7rem 0 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-2);
+}
+
+.app-brand {
+  border-radius: var(--r-sm);
+}
+
+.app-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* --- Dock: main navigation, centred on the bar --- */
+
+.dock {
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  translate: -50% 0;
+}
+
+.dock-link {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 1.1rem;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-weight: 500;
+  transition: color 0.2s, background 0.2s;
+}
+
+.dock-link .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.dock-link:not(.is-active):hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dock-link.is-active {
+  color: var(--on-accent);
+}
+
+.dock-link.is-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* --- Account menu --- */
+
+.user-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.75rem;
+  padding: 0 0.7rem 0 0.3rem;
+  border-radius: var(--r-pill);
+  transition: background 0.2s;
+}
+
+.user-btn:hover,
+.user-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+
+.user-btn-name {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.user-btn > .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+  transition: rotate 0.25s var(--ease);
+}
+
+.user-btn[aria-expanded="true"] > .icon {
+  rotate: 180deg;
+}
+
+.user-menu {
+  min-width: 14rem;
+}
+
+.user-menu-head {
+  display: grid;
+  margin-bottom: 0.35rem;
+  padding: 0.6rem 0.8rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.user-menu-head span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* --- Theme menu --- */
+
+.theme-menu {
+  width: 20.5rem;
+  max-width: calc(100vw - 2rem);
+  padding: 1rem;
+}
+
+.theme-menu-title {
+  margin-bottom: 0.6rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.theme-grid + .theme-menu-title {
+  margin-top: 1rem;
+}
+
+.theme-menu .theme-grid:last-child {
+  grid-template-columns: 1fr 1fr 2.12fr;
+}
+
+.theme-option {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  border-radius: var(--r-md);
+  text-align: center;
+}
+
+.theme-swatch {
+  position: relative;
+  display: flex;
+  height: 3.4rem;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow 0.2s, transform 0.3s var(--spring);
+}
+
+.theme-option:hover .theme-swatch {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-1);
+}
+
+.theme-option.is-active .theme-swatch {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.theme-option-label {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-option.is-active .theme-option-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* A page in miniature: bar, dark card, white card and button */
+.theme-preview {
+  position: relative;
+  flex: 1;
+  background: var(--canvas);
+}
+
+.theme-preview > span {
+  position: absolute;
+  border-radius: 4px;
+}
+
+.theme-preview-bar {
+  inset: 5px 5px auto;
+  height: 7px;
+  background: var(--surface);
+}
+
+.theme-preview-hero {
+  inset: 16px 45% 6px 5px;
+  background: var(--hero);
+}
+
+.theme-preview-card {
+  inset: 16px 5px 6px calc(55% + 3px);
+  background: var(--surface);
+}
+
+.theme-preview > .theme-preview-pill {
+  right: 9px;
+  bottom: 10px;
+  width: 24%;
+  height: 6px;
+  border-radius: 9px;
+  background: var(--accent);
+}
+
+/* --- Page heading --- */
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.page-head h1 {
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+
+.page-head p {
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* --- Phones: the dock becomes a tab bar --- */
+
+@media (max-width: 760px) {
+  .page {
+    width: min(var(--page-w), 100% - 2rem);
+    padding-top: calc(var(--bar-gap) + var(--bar-h) + 1.5rem);
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+
+  .user-btn-name,
+  .user-btn > .icon {
+    display: none;
+  }
+
+  .user-btn {
+    padding: 0 0.3rem;
+  }
+
+  .theme-menu {
+    right: -3.25rem;
+    transform-origin: 80% 0;
+  }
+
+  .dock {
+    top: auto;
+    right: var(--bar-gap);
+    bottom: calc(var(--bar-gap) + env(safe-area-inset-bottom));
+    left: var(--bar-gap);
+    padding: 0.4rem;
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    border-radius: var(--r-lg);
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--blur);
+    backdrop-filter: var(--blur);
+    box-shadow: var(--shadow-3);
+    translate: none;
+  }
+
+  .dock-link {
+    flex: 1;
+    justify-content: center;
+    height: 100%;
+    padding: 0 0.5rem;
+    border-radius: var(--r-md);
+  }
+
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 1.25rem;
+  }
+
+  .page-head h1 {
+    font-size: 1.6rem;
+  }
+}

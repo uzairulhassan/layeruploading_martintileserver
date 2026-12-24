@@ -1,32 +1,16 @@
 {% extends "base.html" %}
 {% load static %}
-{% block page_class %}auth-page{% endblock %}
-{% block extra_head %}
-<link rel="preload" href="{% static 'video/animation-auth.mp4' %}" as="video" type="video/mp4">
-{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/auth.css' %}">{% endblock %}
+{% block page_class %}auth{% endblock %}
+{% block header %}<div class="auth-tools">{% include "includes/theme_picker.html" %}</div>{% endblock %}
 {% block content %}
-<div class="auth-stage">
-  <div class="auth-stage-content">
-    <header class="auth-brand">
-      <a href="{% url 'core:login' %}" aria-label="GeoTrak Layers">
-        {% include "includes/brand_logo.html" %}
-      </a>
-    </header>
-    <section class="auth-frame">
-      {% block auth_panel %}{% endblock %}
-    </section>
-    <footer class="auth-legal">GeoTrak Layers</footer>
-  </div>
-  <aside class="auth-showcase" aria-hidden="true">
-    {% include "registration/include_auth_bg.html" %}
-    <div class="auth-showcase-copy">
-      <p class="auth-showcase-title">From shapefile to shared map in minutes.</p>
-      <p class="auth-showcase-text">Upload your GIS data, style it, and share it with any app that reads vector tiles.</p>
-    </div>
-  </aside>
-</div>
+<section class="auth-card">
+  <a href="{% url 'core:login' %}">{% include "includes/brand_logo.html" %}</a>
+  {% block auth_panel %}{% endblock %}
+</section>
+<div class="scene" data-scene="layers" aria-hidden="true"></div>
 {% endblock %}
 {% block extra_scripts %}
-<script src="{% static 'js/auth_bg.js' %}"></script>
+<script src="{% static 'js/layers_scene.js' %}"></script>
 {% block auth_scripts %}{% endblock %}
 {% endblock %}

@@ -3,43 +3,17 @@
 {% block title %}Create your GeoTrak Layers account{% endblock %}
 {% block auth_panel %}
 <h1>Create your account</h1>
-
 {% if ALLOW_PUBLIC_SIGNUP %}
 <p class="auth-lede">Upload your data and start making maps.</p>
 
-<form
-  id="register-form"
-  class="auth-form"
-  data-endpoint="/api/auth/register/"
-  data-fail-message="Sign up failed."
-  novalidate
->
-  <div class="form-group">
-    <label for="username">Username</label>
-    <input type="text" id="username" name="username" required autofocus autocomplete="username" maxlength="150" placeholder="Choose a username">
-    <div id="username-status" class="field-hint" aria-live="polite"></div>
-  </div>
-  <div class="form-group">
-    <label for="email">Email</label>
-    <input type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.com">
-  </div>
-  {% include "registration/include_password_fields.html" %}
-  <button type="submit" id="register-submit" class="btn btn-primary btn-block auth-submit" disabled>Create account</button>
+<form id="register-form" class="auth-form" data-endpoint="/api/auth/register/" data-fail-message="Sign up failed." novalidate>
+  {% include "includes/new_account_fields.html" %}
+  <button type="submit" id="register-submit" class="btn btn-primary btn-block" disabled>Create account</button>
 </form>
-
-<p class="auth-footer">
-  Already have an account? <a href="{% url 'core:login' %}">Sign in</a>
-</p>
 {% else %}
 <p class="auth-lede">Ask your administrator for an account.</p>
-<p class="auth-banner" role="status">{{ PUBLIC_SIGNUP_CLOSED_MESSAGE }}</p>
-<p class="auth-footer">
-  Already have an account? <a href="{% url 'core:login' %}">Sign in</a>
-</p>
+<p class="auth-notice" role="status"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>{{ PUBLIC_SIGNUP_CLOSED_MESSAGE }}</span></p>
 {% endif %}
+<p class="auth-foot">Already have an account? <a class="link" href="{% url 'core:login' %}">Sign in</a></p>
 {% endblock %}
-{% block auth_scripts %}
-{% if ALLOW_PUBLIC_SIGNUP %}
-<script src="{% static 'js/register_form.js' %}"></script>
-{% endif %}
-{% endblock %}
+{% block auth_scripts %}{% if ALLOW_PUBLIC_SIGNUP %}<script src="{% static 'js/register_form.js' %}"></script>{% endif %}{% endblock %}

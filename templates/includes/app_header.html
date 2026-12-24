@@ -1,0 +1,23 @@
+{# Floating bar on every signed-in page. On phones the dock moves to the bottom of the screen. #}
+{% with page=request.resolver_match.url_name %}
+<header>
+  <div class="app-bar">
+    <a class="app-brand" href="{% url 'core:dashboard' %}">{% include "includes/brand_logo.html" %}</a>
+    <div class="app-bar-end">
+      {% include "includes/theme_picker.html" %}
+      {% include "includes/user_menu.html" %}
+    </div>
+  </div>
+  <nav class="dock" aria-label="Main">
+    <a href="{% url 'core:dashboard' %}" class="dock-link{% if page == 'dashboard' %} is-active{% endif %}"{% if page == 'dashboard' %} aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Overview</span>
+    </a>
+    <a href="{% url 'core:layer_list' %}" class="dock-link{% if page == 'layer_list' %} is-active{% endif %}"{% if page == 'layer_list' %} aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><span>Layers</span>
+    </a>
+    <a href="{% url 'core:map_list' %}" class="dock-link{% if page == 'map_list' %} is-active{% endif %}"{% if page == 'map_list' %} aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span>Maps</span>
+    </a>
+  </nav>
+</header>
+{% endwith %}

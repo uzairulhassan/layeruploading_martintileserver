@@ -70,7 +70,7 @@
     if (user.avatar_url) {
       avatarEl.innerHTML = `<img src="${Auth.escapeHtml(user.avatar_url)}" alt="">`;
     } else {
-      avatarEl.innerHTML = `<span class="avatar-initials">${Auth.escapeHtml(Auth.userInitials(user))}</span>`;
+      avatarEl.textContent = Auth.userInitials(user);
     }
     avatarRemoveBtn?.classList.toggle("hidden", !user.avatar_url);
     Auth.syncHeaderAvatar(user);
@@ -125,21 +125,17 @@
     if (typeBadge) {
       const isAdmin = user.account_type === "Admin" || user.is_staff;
       typeBadge.textContent = isAdmin ? "Admin" : "User";
-      typeBadge.className = `account-badge ${isAdmin ? "is-admin" : "is-user"}`;
+      typeBadge.dataset.perm = isAdmin ? "owner" : "";
     }
     if (createdEl) createdEl.textContent = formatDate(user.date_joined);
 
-    const nameEl = document.querySelector(".profile-meta-name");
-    if (nameEl) nameEl.textContent = user.username;
-    const emailEl = document.querySelector(".profile-meta-email");
-    if (emailEl) {
-      if (user.email) {
-        emailEl.textContent = user.email;
-        emailEl.hidden = false;
-      } else {
-        emailEl.hidden = true;
-      }
-    }
+    document.querySelectorAll("[data-user-name]").forEach((el) => {
+      el.textContent = user.username;
+    });
+    document.querySelectorAll("[data-user-email]").forEach((el) => {
+      el.textContent = user.email || "";
+      el.hidden = !user.email;
+    });
 
     updateSaveState();
   }

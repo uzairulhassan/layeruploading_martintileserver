@@ -1,4 +1,4 @@
-/* Map Builder: full-bleed map with floating layers panel. */
+/** Map builder: a full-screen map with a floating layers panel. */
 
 let MAP_DATA = null;
 let ALL_LAYERS = [];
@@ -6,23 +6,22 @@ let GL_MAP = null;
 let MAP_ID = null;
 let FEATURE_POPUP = null;
 let MAP_REVISION = null;
+let BASEMAP = "";
 const ADDED_MAPBOX_LAYER_IDS = [];
 // Pick up edits made elsewhere (share-link apps, other users) while the builder is open.
 const REVISION_POLL_MS = 30000;
 
-const ICON_POINT = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="7" cy="15.5" r="2.4" fill="currentColor"/><circle cx="12.5" cy="7.5" r="2.4" fill="currentColor"/><circle cx="17.5" cy="15" r="2.4" fill="currentColor"/></svg>`;
-const ICON_LINE = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16.5 10 7.5l4 5 6-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_POLY = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 6.5h8.5L18.5 12 14 17.5H7.5L5 12 7 6.5Z" fill="currentColor" opacity="0.85"/></svg>`;
-const ICON_MENU = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="5.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18.5" r="1.5" fill="currentColor"/></svg>`;
+const BASEMAPS = [
+  { id: "streets", label: "Streets", url: "mapbox://styles/mapbox/streets-v12" },
+  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
+  { id: "satellite", label: "Satellite", url: "mapbox://styles/mapbox/satellite-streets-v12" },
+  { id: "outdoors", label: "Outdoors", url: "mapbox://styles/mapbox/outdoors-v12" },
+];
+
 function setHidden(el, hidden) {
   if (!el) return;
   el.classList.toggle("hidden", !!hidden);
-}
-
-function geometryIcon(geomType) {
-  if (geomType === "Point" || geomType === "MultiPoint") return ICON_POINT;
-  if (geomType === "LineString" || geomType === "MultiLineString") return ICON_LINE;
-  return ICON_POLY;
 }
 
 function opacityPct(value) {
@@ -55,14 +54,14 @@ function setBuilderTab(tab) {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  document.querySelectorAll(".layers-tab-panel").forEach((panel) => {
-    setHidden(panel, panel.id !== `panel-${tab}`);
+  document.querySelectorAll("[data-builder-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.builderPanel !== tab;
   });
 }
 
 function setLayersPanelOpen(open) {
   document.getElementById("layers-panel")?.classList.toggle("is-collapsed", !open);
-  document.getElementById("layers-fab")?.setAttribute("aria-expanded", String(open));
+  document.getElementById("layers-panel-open")?.setAttribute("aria-expanded", String(open));
 }
 
 function updateLayersBadge() {
@@ -70,11 +69,34 @@ function updateLayersBadge() {
   if (badge) badge.textContent = String(MAP_DATA?.map_layers?.length || 0);
 }
 
+/* -- Basemap -- */
+
+function renderBasemaps() {
+  document.getElementById("basemap-list").innerHTML = BASEMAPS.map((item) => `
+    <button type="button" class="basemap" role="radio" data-basemap="${item.url}">
+      <span class="basemap-art is-${item.id}" aria-hidden="true"></span><span>${item.label}</span>
+    </button>`).join("");
+  document.querySelectorAll("[data-basemap]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.basemap !== BASEMAP) applyBasemapStyle(btn.dataset.basemap);
+    });
+  });
+}
+
+function markBasemap(styleUrl) {
+  BASEMAP = styleUrl;
+  document.querySelectorAll("[data-basemap]").forEach((btn) => {
+    const active = btn.dataset.basemap === styleUrl;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-checked", String(active));
+    btn.disabled = isReadOnly();
+  });
+}
+
 let BASEMAP_RESTORE_TOKEN = 0;
 
 function applyBasemapStyle(styleUrl) {
-  const select = document.getElementById("basemap-select");
-  if (select) select.value = styleUrl;
+  markBasemap(styleUrl);
   if (!GL_MAP) return;
 
   // setStyle wipes custom sources/layers. Old IDs are invalid after the swap.
@@ -97,7 +119,7 @@ function applyBasemapStyle(styleUrl) {
 }
 
 function closeOpenLayerMenus(except = null) {
-  document.querySelectorAll(".layer-menu-dropdown").forEach((menu) => {
+  document.querySelectorAll(".layer-menu .popover").forEach((menu) => {
     if (menu === except) return;
     setHidden(menu, true);
     menu.closest(".layer-menu")?.querySelector("[data-layer-menu]")?.setAttribute("aria-expanded", "false");
@@ -105,8 +127,8 @@ function closeOpenLayerMenus(except = null) {
 }
 
 function isCompactBuilder() {
-  /* Keep in sync with main.css builder bottom-sheet breakpoint. */
-  return window.matchMedia("(max-width: 720px)").matches;
+  // Matches the bottom-sheet breakpoint in css/map.css.
+  return window.matchMedia("(max-width: 760px)").matches;
 }
 
 function bindBuilderChrome() {
@@ -115,25 +137,19 @@ function bindBuilderChrome() {
   });
 
   document.getElementById("layers-panel-collapse")?.addEventListener("click", () => setLayersPanelOpen(false));
-  document.getElementById("layers-fab")?.addEventListener("click", () => {
-    const collapsed = document.getElementById("layers-panel")?.classList.contains("is-collapsed");
-    setLayersPanelOpen(!!collapsed);
-  });
+  document.getElementById("layers-panel-open")?.addEventListener("click", () => setLayersPanelOpen(true));
 
-  // Phones: map first; layers open via FAB / bottom sheet.
+  // Phones: map first; layers open from the Layers button as a bottom sheet.
   if (isCompactBuilder()) setLayersPanelOpen(false);
 
   document.getElementById("add-layer-btn")?.addEventListener("click", () => {
     const picker = document.getElementById("add-layer-picker");
     const open = picker?.classList.contains("hidden");
     setHidden(picker, !open);
-    document.getElementById("add-layer-btn")?.classList.toggle("is-open", !!open);
   });
   document.getElementById("apply-stack-order-btn")?.addEventListener("click", applyRecommendedStackOrder);
 
-  document.getElementById("basemap-select")?.addEventListener("change", (event) => {
-    applyBasemapStyle(event.target.value);
-  });
+  renderBasemaps();
   document.getElementById("save-map-btn")?.addEventListener("click", saveMapMeta);
   document.getElementById("share-map-btn")?.addEventListener("click", openShareModal);
   document.getElementById("edit-map-name-btn")?.addEventListener("click", toggleMapNameEditing);
@@ -170,7 +186,7 @@ async function checkForOutsideChanges() {
   const revision = await fetchRevision().catch(() => null);
   if (!revision || revision === MAP_REVISION) return;
   // Don't redraw under an open layer menu or a slider being dragged.
-  if (document.querySelector(".layer-menu-dropdown:not(.hidden), .layer-opacity-slider:active")) return;
+  if (document.querySelector(".layer-menu .popover:not(.hidden), .opacity-slider:active")) return;
   await refreshAfterLayerChange();
 }
 
@@ -184,9 +200,9 @@ function toggleMapNameEditing() {
   const input = document.getElementById("map-name-input");
   const btn = document.getElementById("edit-map-name-btn");
   if (!input || input.disabled) return;
-  const editing = input.classList.toggle("is-editing");
+  const editing = input.readOnly;
   input.readOnly = !editing;
-  btn?.classList.toggle("is-active", editing);
+  btn?.setAttribute("aria-pressed", String(editing));
   if (editing) {
     input.focus();
     input.select();
@@ -197,21 +213,22 @@ async function loadMap() {
   const res = await Auth.apiFetch(`/api/maps/${MAP_ID}/`);
   if (!res.ok) {
     document.getElementById("builder-panel").innerHTML =
-      `<div class="builder-error"><p class="muted">This map doesn't exist, or you don't have access to it.</p></div>`;
+      `<div class="card empty builder-error"><span class="icon-tile">${UI.icon("map")}</span><strong>Map not found</strong><span>This map doesn't exist, or you don't have access to it.</span><a class="btn btn-primary" href="/maps/">Back to maps</a></div>`;
     return;
   }
   MAP_DATA = await res.json();
   MAP_REVISION = await fetchRevision();
 
   document.getElementById("map-name-input").value = MAP_DATA.name;
-  document.getElementById("basemap-select").value = MAP_DATA.basemap_style;
-  updateLayersBadge();
+  document.title = `${MAP_DATA.name} · GeoTrak Layers`;
+  markBasemap(MAP_DATA.basemap_style);
 
   const readOnly = isReadOnly();
   const permissionValue = document.getElementById("permission-value");
   if (permissionValue) {
-    permissionValue.textContent =
-      Auth.accessLabel(MAP_DATA.my_permission) || "Unknown";
+    permissionValue.textContent = Auth.accessLabel(MAP_DATA.my_permission) || "Unknown";
+    permissionValue.dataset.perm = MAP_DATA.my_permission || "";
+    setHidden(permissionValue, false);
   }
   setHidden(document.getElementById("save-map-btn"), readOnly);
   setHidden(document.getElementById("share-map-btn"), !isMapOwner());
@@ -219,25 +236,20 @@ async function loadMap() {
   setHidden(document.getElementById("add-layer-btn"), readOnly);
   setHidden(document.getElementById("apply-stack-order-btn"), readOnly);
   document.getElementById("map-name-input").disabled = readOnly;
-  document.getElementById("basemap-select").disabled = readOnly;
 
-  if (!GL_MAP) {
-    GL_MAP = new mapboxgl.Map({
-      container: "map-canvas",
-      style: MAP_DATA.basemap_style,
-      center: [MAP_DATA.center_lng, MAP_DATA.center_lat],
-      zoom: MAP_DATA.zoom,
-    });
-    GL_MAP.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), "top-right");
-    GL_MAP.addControl(new mapboxgl.ScaleControl({ maxWidth: 120 }), "bottom-left");
-    bindFeatureInspect();
-    GL_MAP.on("load", () => {
-      renderMapLayers();
-      if (shouldAutoFitOnLoad()) fitMapToLayers({ animate: true });
-    });
-  } else {
+  GL_MAP = new mapboxgl.Map({
+    container: "map-canvas",
+    style: MAP_DATA.basemap_style,
+    center: [MAP_DATA.center_lng, MAP_DATA.center_lat],
+    zoom: MAP_DATA.zoom,
+  });
+  GL_MAP.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), "top-right");
+  GL_MAP.addControl(new mapboxgl.ScaleControl({ maxWidth: 120 }), "bottom-left");
+  bindFeatureInspect();
+  GL_MAP.on("load", () => {
     renderMapLayers();
-  }
+    if (shouldAutoFitOnLoad()) fitMapToLayers({ animate: true });
+  });
 
   renderActiveLayers();
   if (!readOnly) await loadAvailableLayers();
@@ -255,7 +267,7 @@ function renderActiveLayers() {
   if (stackBtn) stackBtn.disabled = readOnly || !layers.length;
 
   if (!layers.length) {
-    container.innerHTML = `<p class="layer-empty">This map has no layers yet. Use Add layer to start.</p>`;
+    container.innerHTML = `<div class="empty is-compact"><span class="icon-tile">${UI.icon("layers")}</span><strong>No layers yet</strong><span>Use Add layer to start.</span></div>`;
     renderMapLegendPanel();
     return;
   }
@@ -264,42 +276,39 @@ function renderActiveLayers() {
   const maxOrder = Math.max(...orders);
   const minOrder = Math.min(...orders);
 
-  const chip = (field, label, on) => `
-      <button type="button" class="layer-chip${on ? " is-on" : ""}" data-toggle-field="${field}" aria-pressed="${on}" ${readOnly ? "disabled" : ""}>${label}</button>`;
+  const disabled = readOnly ? "disabled" : "";
+  const chip = (field, label, on) =>
+    `<button type="button" class="chip${on ? " is-on" : ""}" data-toggle-field="${field}" aria-pressed="${on}" ${disabled}>${label}</button>`;
+  const menuItem = (attributes, icon, label, extra = "") =>
+    `<button type="button" role="menuitem" class="menu-item${extra}" ${attributes}>${UI.icon(icon)}${label}</button>`;
 
   container.innerHTML = layers.map((ml) => {
     const pct = opacityPct(ml.effective_opacity);
     const name = Auth.escapeHtml(ml.layer_detail.name);
-    const geom = ml.layer_detail.geometry_type || "";
-    const canBringForward = ml.order < maxOrder;
-    const canSendBack = ml.order > minOrder;
     const chips = [
+      ml.available ? "" : `<span class="badge is-warn" title="This layer is no longer shared with the map owner, so it isn't drawn or shared.">Unavailable</span>`,
       ml.has_labels ? chip("show_labels", "Labels", ml.show_labels) : "",
       ml.has_icons ? chip("show_icons", "Icons", ml.show_icons) : "",
     ].join("");
-    const unavailable = ml.available
-      ? ""
-      : `<span class="layer-unavailable" title="This layer is no longer shared with the map owner, so it isn't drawn or shared.">Unavailable</span>`;
     return `
-    <div class="layer-control-row${!ml.visible ? " is-off" : ""}${ml.available ? "" : " is-unavailable"}" data-map-layer-id="${ml.id}" style="--opacity-pct:${pct}%">
-      <input class="layer-check" type="checkbox" data-toggle-visible ${ml.visible ? "checked" : ""} ${readOnly ? "disabled" : ""} aria-label="Toggle ${name}">
-      <span class="layer-type-icon" title="${Auth.escapeHtml(geom || "Layer")}">${geometryIcon(geom)}</span>
-      <span class="layer-name" title="${name}">${name}</span>
-      <span class="layer-opacity-pct" data-opacity-label>${pct}%</span>
-      ${!readOnly ? `
-      <div class="layer-menu">
-        <button type="button" class="layer-menu-btn" data-layer-menu aria-haspopup="true" aria-expanded="false" title="Layer options" aria-label="Layer options">
-          ${ICON_MENU}
-        </button>
-        <div class="layer-menu-dropdown hidden" role="menu">
-          ${canBringForward ? `<button type="button" role="menuitem" data-move="up">Bring forward</button>` : ""}
-          ${canSendBack ? `<button type="button" role="menuitem" data-move="down">Send back</button>` : ""}
-          <button type="button" role="menuitem" class="is-danger" data-remove>Remove</button>
+    <div class="layer-row${ml.visible ? "" : " is-off"}" data-map-layer-id="${ml.id}" style="--opacity-pct:${pct}%">
+      ${UI.layerGlyph(ml.layer_detail)}
+      <span class="truncate layer-name" title="${name}">${name}</span>
+      ${readOnly ? "" : `
+      <div class="menu-anchor layer-menu">
+        <button type="button" class="icon-btn" data-layer-menu aria-haspopup="true" aria-expanded="false" title="Layer options" aria-label="Options for ${name}">${UI.icon("more")}</button>
+        <div class="popover hidden" role="menu">
+          ${ml.order < maxOrder ? menuItem('data-move="up"', "bring-forward", "Bring forward") : ""}
+          ${ml.order > minOrder ? menuItem('data-move="down"', "send-back", "Send back") : ""}
+          ${menuItem("data-remove", "trash", "Remove", " is-danger")}
         </div>
+      </div>`}
+      <input class="switch" type="checkbox" role="switch" data-toggle-visible ${ml.visible ? "checked" : ""} ${disabled} aria-label="Show ${name}">
+      <div class="layer-opacity">
+        <input class="opacity-slider" type="range" min="0" max="1" step="0.05" value="${ml.effective_opacity}" data-opacity ${disabled} aria-label="Opacity for ${name}">
+        <span data-opacity-label>${pct}%</span>
       </div>
-      ` : `<span class="layer-menu" aria-hidden="true"></span>`}
-      <input class="layer-opacity-slider" type="range" min="0" max="1" step="0.05" value="${ml.effective_opacity}" data-opacity ${readOnly ? "disabled" : ""} aria-label="Opacity for ${name}">
-      ${chips || unavailable ? `<div class="layer-chips">${unavailable}${chips}</div>` : ""}
+      ${chips ? `<div class="chips">${chips}</div>` : ""}
     </div>`;
   }).join("");
 
@@ -332,7 +341,7 @@ function renderActiveLayers() {
     }
 
     const menuBtn = row.querySelector("[data-layer-menu]");
-    const menu = row.querySelector(".layer-menu-dropdown");
+    const menu = row.querySelector(".layer-menu .popover");
     menuBtn?.addEventListener("click", (event) => {
       event.stopPropagation();
       const willOpen = menu?.classList.contains("hidden");
@@ -357,7 +366,7 @@ function renderMapLegendPanel() {
   const firstRender = !root.dataset.rendered;
   root.dataset.rendered = "1";
   const collapsed = firstRender
-    ? window.matchMedia("(max-width: 720px)").matches
+    ? isCompactBuilder()
     : root.classList.contains("is-collapsed");
   GeoLayersLegend.renderMapLegend(root, sections, { collapsed });
 }
@@ -369,6 +378,16 @@ async function loadAvailableLayers() {
   renderAvailableLayers();
 }
 
+function addItemHtml(picture, name, attributes, label) {
+  const safe = Auth.escapeHtml(name);
+  return `
+    <div class="add-item">
+      <span class="add-item-picture">${picture}</span>
+      <span class="truncate" title="${safe}">${safe}</span>
+      <button type="button" class="btn btn-sm" ${attributes}>${label}</button>
+    </div>`;
+}
+
 function renderAvailableLayers() {
   const container = document.getElementById("available-layers");
   if (!container) return;
@@ -376,7 +395,7 @@ function renderAvailableLayers() {
   const remaining = ALL_LAYERS.filter((l) => !onMapIds.has(l.id));
 
   if (!remaining.length) {
-    container.innerHTML = `<p class="layer-empty">All your layers are already on this map.</p>`;
+    container.innerHTML = `<p class="panel-note">All your layers are already on this map.</p>`;
     return;
   }
 
@@ -400,22 +419,13 @@ function renderAvailableLayers() {
     .filter((g) => g.layers.length > 1)
     .map((g) => {
       const label = g.format ? `${g.format}: ${g.name}` : g.name;
-      return `
-      <div class="add-layer-item add-layer-group">
-        <span class="layer-type-icon">${geometryIcon("MultiPolygon")}</span>
-        <span class="layer-name" title="${Auth.escapeHtml(label)}">${Auth.escapeHtml(label)} (${g.layers.length})</span>
-        <button type="button" class="btn btn-sm btn-primary" data-add-group="${g.id}">Add all</button>
-      </div>`;
+      return addItemHtml(UI.icon("layers"), `${label} (${g.layers.length})`, `data-add-group="${g.id}"`, "Add all");
     })
     .join("");
 
-  const layerBlocks = remaining.map((l) => `
-    <div class="add-layer-item">
-      <span class="layer-type-icon">${geometryIcon(l.geometry_type || "")}</span>
-      <span class="layer-name" title="${Auth.escapeHtml(l.name)}">${Auth.escapeHtml(l.name)}</span>
-      <button type="button" class="btn btn-sm btn-primary" data-add-layer="${l.id}">Add</button>
-    </div>
-  `).join("");
+  const layerBlocks = remaining
+    .map((l) => addItemHtml(UI.layerGlyph(l), l.name, `data-add-layer="${l.id}"`, "Add"))
+    .join("");
 
   container.innerHTML = groupBlocks + layerBlocks;
 
@@ -524,7 +534,6 @@ async function refreshAfterLayerChange() {
   if (!res.ok) return;
   MAP_DATA = await res.json();
   MAP_REVISION = await fetchRevision();
-  updateLayersBadge();
   renderActiveLayers();
   if (!isReadOnly()) renderAvailableLayers();
   renderMapLayers();
@@ -536,6 +545,14 @@ function shouldAutoFitOnLoad() {
     Math.abs(MAP_DATA.center_lng) < 0.01 && Math.abs(MAP_DATA.center_lat) < 0.01;
   const lowZoom = (MAP_DATA.zoom ?? 0) <= 3;
   return nearNullIsland || lowZoom;
+}
+
+/** Keep fitted layers clear of the bar and the open panel. */
+function mapPadding() {
+  if (isCompactBuilder()) return { top: 110, right: 32, bottom: 110, left: 32 };
+  const panel = document.getElementById("layers-panel");
+  const left = panel.classList.contains("is-collapsed") ? 60 : panel.offsetWidth + 60;
+  return { top: 120, right: 80, bottom: 70, left };
 }
 
 function fitMapToLayers({ preferLayerId = null, animate = true } = {}) {
@@ -573,7 +590,7 @@ function fitMapToLayers({ preferLayerId = null, animate = true } = {}) {
 
   GL_MAP.fitBounds(
     [[minX, minY], [maxX, maxY]],
-    { padding: 48, maxZoom: 16, duration: animate ? 900 : 0, essential: true }
+    { padding: mapPadding(), maxZoom: 16, duration: animate ? 900 : 0, essential: true }
   );
   return true;
 }
@@ -611,9 +628,8 @@ function showFeaturePopup(feature, lngLat) {
     FEATURE_POPUP = new mapboxgl.Popup({
       closeButton: true,
       closeOnClick: false,
-      maxWidth: "16.5rem",
+      maxWidth: "19rem",
       offset: 10,
-      className: "feature-popup-wrap",
     });
   }
   FEATURE_POPUP.setLngLat(lngLat).setDOMContent(featurePopupContent(feature)).addTo(GL_MAP);
@@ -751,7 +767,7 @@ async function saveMapMeta() {
       method: "PATCH",
       body: {
         name: document.getElementById("map-name-input").value,
-        basemap_style: document.getElementById("basemap-select").value,
+        basemap_style: BASEMAP,
         center_lng: center.lng,
         center_lat: center.lat,
         zoom: GL_MAP.getZoom(),
@@ -760,6 +776,10 @@ async function saveMapMeta() {
     if (!res.ok) {
       throw new Error(await Toast.fromResponse(res, "Couldn't save map."));
     }
+    const input = document.getElementById("map-name-input");
+    input.readOnly = true;
+    document.getElementById("edit-map-name-btn").setAttribute("aria-pressed", "false");
+    document.title = `${input.value} · GeoTrak Layers`;
     Toast.success("Map saved.");
   } catch (err) {
     Toast.error(err.message || "Couldn't save map.");

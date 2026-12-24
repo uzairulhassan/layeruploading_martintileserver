@@ -430,6 +430,14 @@ const Auth = (() => {
     return type ? "Mixed" : "Unknown";
   }
 
+  /** The layers a map shows, bottom first. */
+  function mapLayers(map) {
+    return [...(map.map_layers || [])]
+      .filter((item) => item.visible)
+      .sort((a, b) => a.order - b.order)
+      .map((item) => item.layer_detail);
+  }
+
   function userInitials(user) {
     const source = String(user?.display_name || user?.username || "?").trim();
     const parts = source.split(/[\s._-]+/).filter(Boolean);
@@ -439,22 +447,20 @@ const Auth = (() => {
     return source.slice(0, 2).toUpperCase();
   }
 
-  function avatarMarkup(user, className = "person-avatar") {
+  function avatarMarkup(user) {
     const url = user?.avatar_url;
     if (url) {
-      return `<span class="${className} has-image" aria-hidden="true"><img src="${escapeHtml(url)}" alt=""></span>`;
+      return `<span class="avatar" aria-hidden="true"><img src="${escapeHtml(url)}" alt=""></span>`;
     }
-    return `<span class="${className}" aria-hidden="true">${escapeHtml(userInitials(user))}</span>`;
+    return `<span class="avatar" aria-hidden="true">${escapeHtml(userInitials(user))}</span>`;
   }
 
   function syncHeaderAvatar(user) {
     const el = document.getElementById("header-avatar");
     if (!el || !user) return;
     if (user.avatar_url) {
-      el.classList.add("has-image");
       el.innerHTML = `<img src="${escapeHtml(user.avatar_url)}" alt="">`;
     } else {
-      el.classList.remove("has-image");
       el.textContent = userInitials(user);
     }
   }
@@ -469,34 +475,25 @@ const Auth = (() => {
     return "";
   }
 
-  function renderShareHit(user) {
+  function personCopy(user, extra = "") {
     const meta = personMeta(user);
     return `
-      <button type="button" class="person-row share-hit" data-user-id="${escapeHtml(user.id)}">
         ${avatarMarkup(user)}
         <span class="person-copy">
           <span class="person-name">${escapeHtml(user.display_name || user.username)}</span>
-          ${meta ? `<span class="person-meta">${meta}</span>` : ""}
-        </span>
-      </button>
-    `;
+          ${meta}${extra}
+        </span>`;
+  }
+
+  function renderShareHit(user) {
+    return `<button type="button" class="person-row" data-user-id="${escapeHtml(user.id)}">${personCopy(user)}</button>`;
   }
 
   function renderSharePerson(user, { permission = "", actionHtml = "" } = {}) {
-    const perm = permission
-      ? `<span class="person-perm">${escapeHtml(sharePermissionLabel(permission))}</span>`
-      : "";
-    const meta = personMeta(user);
     return `
-      <li class="person-row">
-        ${avatarMarkup(user)}
-        <span class="person-copy">
-          <span class="person-name">${escapeHtml(user.display_name || user.username)}${perm}</span>
-          ${meta ? `<span class="person-meta">${meta}</span>` : ""}
-        </span>
+      <li class="person-row">${personCopy(user, `<span class="person-perm">${escapeHtml(sharePermissionLabel(permission))}</span>`)}
         ${actionHtml}
-      </li>
-    `;
+      </li>`;
   }
 
   function openModal(id) {
@@ -546,6 +543,18 @@ const Auth = (() => {
     });
   }
 
+  /** The eye button inside a password field. */
+  function bindPasswordToggles() {
+    document.querySelectorAll("[data-password-toggle]").forEach((btn) => {
+      const input = btn.closest(".password-field").querySelector("input");
+      btn.addEventListener("click", () => {
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        btn.setAttribute("aria-pressed", String(show));
+      });
+    });
+  }
+
   return {
     login,
     logout,
@@ -558,11 +567,13 @@ const Auth = (() => {
     openModal,
     closeModal,
     bindModalClosers,
+    bindPasswordToggles,
     renderShareHit,
     renderSharePerson,
     syncHeaderAvatar,
     userInitials,
     geometryLabel,
+    mapLayers,
     accessLabel,
     shareLinkMaxTtlDays,
     formatAppDate,
@@ -575,6 +586,7 @@ const Auth = (() => {
 
 document.addEventListener("DOMContentLoaded", () => {
   Auth.bindModalClosers();
+  Auth.bindPasswordToggles();
 
   const logoutBtn = document.getElementById("logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", () => Auth.logout());
