@@ -79,6 +79,37 @@
   font-family: inherit;
 }
 
+/* Undo what a host app sets on plain elements (`button { … }`, `li { … }`). The component's
+   own rules use two classes, so they win over these. */
+.map-screen {
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-align: left;
+  text-transform: none;
+}
+
+.map-screen :is(button, input) {
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  letter-spacing: inherit;
+  text-transform: none;
+}
+
+.map-screen :is(aside, form, h1, h3, img, label, li, p, ul) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-transform: none;
+}
+
 .map-screen .map-view {
   width: 100%;
   height: 100%;
@@ -334,15 +365,11 @@
   font-size: 0.875rem;
 }
 
-/* Resets what a host app's own ``form`` rules would change. */
 .map-screen .config-form {
   display: flex;
   flex-flow: column nowrap;
   align-items: stretch;
   gap: 0.45rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 .map-screen .config-form label {
@@ -596,12 +623,14 @@
   z-index: 480;
   display: flex;
   width: min(19rem, calc(100% - 2rem));
-  max-height: calc(100% - 8rem);
+  /* Clears the top controls and the settings button, whichever corner it sits in. */
+  max-height: calc(100% - 11rem);
 }
 
 .map-screen .layer-panel.at-bottom-left {
   bottom: 1rem;
   left: 1rem;
+  max-height: calc(100% - 8rem);
 }
 
 .map-screen .layer-panel.at-bottom-right {
